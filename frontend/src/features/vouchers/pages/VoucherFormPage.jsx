@@ -408,9 +408,17 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
                   ))}
                 </Select>
               </FieldShell>
-              <FieldShell id="v-department_id" label="Department" error={errors.department_id?.message}>
+              <FieldShell
+                id="v-department_id"
+                label="Department"
+                required
+                error={errors.department_id?.message}
+                hint={
+                  options.departments.length ? 'Its budget is charged when the voucher is approved.' : 'No departments yet: ask your Admin.'
+                }
+              >
                 <Select {...fieldProps('department_id')} {...register('department_id')}>
-                  <option value="">No department</option>
+                  <option value="">Choose…</option>
                   {options.departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Company;
+use App\Models\Department;
 use App\Models\PayeeType;
 use App\Models\User;
 use App\Models\VoucherCategory;
@@ -32,7 +33,9 @@ class ClerkDraftsTest extends TestCase
     {
         parent::setUp();
         $this->apex = Company::factory()->create(['name' => 'Apex Holdings Inc.']);
-        $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id]);
+        // the clerk's own department: new drafts start with it (a department is required on submit since 2026-11-29)
+        $dept = Department::factory()->for($this->apex)->create(['name' => 'Training']);
+        $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id, 'department_id' => $dept->id]);
         $this->clerk->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Training'])->id;
         $this->payeeType = PayeeType::create(['company_id' => $this->apex->id, 'name' => 'Supplier'])->id;

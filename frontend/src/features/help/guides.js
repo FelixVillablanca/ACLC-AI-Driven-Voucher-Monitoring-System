@@ -46,7 +46,7 @@ export const GUIDES = [
           {
             list: [
               'Payee: who gets paid and their payee type. Start typing a saved payee and pick it: its type, payment method and bank details fill in for you.',
-              'Details: the category, and what the voucher is for (description or purpose). Voucher type, department, due date, priority and a reference number are optional.',
+              'Details: the category, the department, and what the voucher is for (description or purpose). The department starts as your own; pick another if the spending belongs to it, because that department’s budget is charged. Voucher type, due date, priority and a reference number are optional.',
               'Payment: cash, bank transfer or cheque. A bank transfer needs the bank, account number and account name.',
               'Lines: each item with a quantity, unit and unit price. The total is added up for you (the server adds it again, to the centavo). Up to 50 lines.',
             ],

@@ -144,6 +144,21 @@ class ClerkVouchersTest extends TestCase
         $this->assertDatabaseHas('vouchers', ['id' => $id, 'status' => 'draft']);
     }
 
+    public function test_a_department_is_needed_to_submit_and_any_company_department_may_be_chosen(): void
+    {
+        // a clerk with no department of their own: the draft saves, Submit asks for a department
+        $noDept = User::factory()->create(['company_id' => $this->apex->id]);
+        $noDept->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        $id = $this->api('POST', '/vouchers', $this->full(), $noDept)->assertCreated()->assertJsonPath('data.department_id', null)->json('data.id');
+        $this->api('POST', "/vouchers/{$id}/submit", [], $noDept)->assertUnprocessable()->assertJsonValidationErrors(['department_id']);
+
+        // another department of the company is fine (central accounting prepares vouchers for every department)
+        $ops = Department::factory()->for($this->apex)->create(['name' => 'Operations']);
+        $voucher = $this->api('GET', "/vouchers/{$id}", [], $noDept)->json('data');
+        $this->api('PATCH', "/vouchers/{$id}", $this->full(['department_id' => $ops->id, 'updated_at' => $voucher['updated_at']]), $noDept)->assertOk();
+        $this->api('POST', "/vouchers/{$id}/submit", [], $noDept)->assertOk()->assertJsonPath('data.department_id', $ops->id);
+    }
+
     public function test_a_returned_voucher_keeps_its_number_and_can_be_fixed_and_resubmitted(): void
     {
         $id = $this->api('POST', '/vouchers', $this->full())->json('data.id');

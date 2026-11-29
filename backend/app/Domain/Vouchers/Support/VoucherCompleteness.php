@@ -36,6 +36,12 @@ final class VoucherCompleteness
             $errors['category_id'] = 'Choose a category.';
             $failed['details'] = true;
         }
+        // user decision 2026-11-29: every submitted voucher has a department, so its spending is counted in a budget
+        // (the form starts with the clerk's own department; any department of the company may be chosen)
+        if (! $voucher->department_id) {
+            $errors['department_id'] = 'Choose the department this spending belongs to. Its budget is charged when the voucher is approved.';
+            $failed['details'] = true;
+        }
         if (! $voucher->description && ! $voucher->purpose) {
             $errors['description'] = 'Say what this voucher is for.';
             $failed['details'] = true;
