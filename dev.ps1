@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
   Starts the backend (Laravel API on :8000), the frontend (React/Vite on :5173), the
-  Laravel scheduler (php artisan schedule:work) and the queue worker (php artisan queue:work)
-  together in ONE terminal. Press Ctrl+C once to stop ALL FOUR.
+  Laravel scheduler (php artisan schedule:work), the queue worker (php artisan queue:work)
+  and the Python ML service (ml-service on :8001, if installed) together in ONE terminal.
+  Press Ctrl+C once to stop them ALL.
 
 .EXAMPLE
   .\dev.ps1              # uses the REAL database (backend/.env)
@@ -15,7 +16,7 @@
     - PHP files:   Laravel reads your PHP code fresh on every request.
   Restart (Ctrl+C, then run again) only after changing .env, or to switch database.
   EXCEPTION: the queue worker keeps the PHP code it started with, so restart after
-  changing a queued job (app/Jobs) too.
+  changing a queued job (app/Jobs) too. Same for the ML service's Python code (ml-service/app).
   Full guide: docs/DEV_SERVERS_GUIDE.md
 #>
 param(
@@ -24,7 +25,7 @@ param(
 )
 
 $root = $PSScriptRoot
-$ports = @{ backend = 8000; frontend = 5173 }
+$ports = @{ backend = 8000; frontend = 5173; ml = 8001 }
 
 # "Is something already listening on this port?" We actually try to connect,
 # on both 127.0.0.1 (IPv4) and ::1 (IPv6), because Vite listens on ::1.
@@ -54,7 +55,12 @@ function Stop-ProcessTree([int]$processId) {
 }
 
 # 1) Make sure nothing else is already using our ports
-foreach ($name in 'backend', 'frontend') {
+# The ML service (Phase 5) runs only once its Python environment is installed (see ml-service/README.md)
+$mlPython = Join-Path $root 'ml-service\.venv\Scripts\python.exe'
+$withMl = Test-Path $mlPython
+$servers = @('backend', 'frontend') + $(if ($withMl) { @('ml') } else { @() })
+
+foreach ($name in $servers) {
   if (Test-PortInUse $ports[$name]) {
     Write-Host "Port $($ports[$name]) ($name) is already in use." -ForegroundColor Red
     Write-Host "Another server is still running (maybe an old 'php artisan serve' or 'npm run dev')." -ForegroundColor Red
@@ -71,7 +77,12 @@ Write-Host "  API:      http://localhost:$($ports.backend)" -ForegroundColor Cya
 Write-Host "  Database: $database" -ForegroundColor $(if ($Testing) { 'Yellow' } else { 'Cyan' })
 Write-Host '  Scheduler: php artisan schedule:work (runs scheduled tasks every minute)' -ForegroundColor Cyan
 Write-Host '  Queue:     php artisan queue:work (runs background jobs, e.g. database backups)' -ForegroundColor Cyan
-Write-Host '  Press Ctrl+C to stop all four.' -ForegroundColor Cyan
+if ($withMl) {
+  Write-Host "  ML:        http://127.0.0.1:$($ports.ml) (AI category suggestions)" -ForegroundColor Cyan
+} else {
+  Write-Host '  ML:        not installed, so no AI suggestions (see ml-service/README.md)' -ForegroundColor Yellow
+}
+Write-Host '  Press Ctrl+C to stop them all.' -ForegroundColor Cyan
 Write-Host ''
 
 # 2) Start each server as a background job. "2>&1" merges error output so we see everything.
@@ -107,12 +118,25 @@ $queue = Start-Job -Name queue -ArgumentList (Join-Path $root 'backend'), $Testi
   php artisan queue:work --tries=1 2>&1 | ForEach-Object { "$_" }
 }
 
+# The ML SERVICE (Phase 5): the Python machine-learning part (FastAPI + scikit-learn). Laravel calls it over HTTP.
+# It gets the same secret as Laravel (ML_SERVICE_TOKEN from backend/.env, or .env.testing with -Testing).
 $jobs = @($backend, $frontend, $scheduler, $queue)
-$colors = @{ backend = 'Magenta'; frontend = 'Green'; scheduler = 'DarkYellow'; queue = 'Blue' }
+if ($withMl) {
+  $envFile = Join-Path $root $(if ($Testing) { 'backend\.env.testing' } else { 'backend\.env' })
+  $tokenLine = Get-Content $envFile -ErrorAction SilentlyContinue | Where-Object { $_ -match '^ML_SERVICE_TOKEN=' } | Select-Object -First 1
+  $mlToken = if ($tokenLine) { ($tokenLine -replace '^ML_SERVICE_TOKEN=', '').Trim().Trim('"') } else { '' }
+  $jobs += Start-Job -Name ml -ArgumentList (Join-Path $root 'ml-service'), $mlPython, $ports.ml, $mlToken -ScriptBlock {
+    param($dir, $python, $port, $token)
+    Set-Location $dir
+    $env:ML_SERVICE_TOKEN = $token
+    & $python -m uvicorn app.main:app --host 127.0.0.1 --port $port 2>&1 | ForEach-Object { "$_" }
+  }
+}
+$colors = @{ backend = 'Magenta'; frontend = 'Green'; scheduler = 'DarkYellow'; queue = 'Blue'; ml = 'Cyan' }
 $started = Get-Date
 
 try {
-  # 3) Show every process's output, each line labelled [backend], [frontend], [scheduler] or [queue]
+  # 3) Show every process's output, each line labelled [backend], [frontend], [scheduler], [queue] or [ml]
   while ($true) {
     foreach ($job in $jobs) {
       foreach ($line in (Receive-Job $job)) {
@@ -130,7 +154,7 @@ try {
   }
 }
 finally {
-  # 4) Runs on Ctrl+C too: stop all four and everything they started
+  # 4) Runs on Ctrl+C too: stop them all and everything they started
   Write-Host ''
   Write-Host 'Stopping servers...' -ForegroundColor Cyan
   Get-CimInstance Win32_Process -Filter "ParentProcessId=$PID" |
@@ -139,7 +163,7 @@ finally {
   Stop-Job $jobs -ErrorAction SilentlyContinue
   Remove-Job $jobs -Force -ErrorAction SilentlyContinue
 
-  foreach ($name in 'backend', 'frontend') {
+  foreach ($name in $servers) {
     $state = if (Wait-PortFree $ports[$name]) { 'stopped' } else { 'STILL RUNNING (close it manually)' }
     Write-Host "  $name (:$($ports[$name])): $state"
   }

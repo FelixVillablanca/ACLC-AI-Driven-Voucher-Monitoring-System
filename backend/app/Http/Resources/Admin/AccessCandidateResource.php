@@ -25,7 +25,7 @@ class AccessCandidateResource extends JsonResource
             'email' => $this->email,
             'employee_id' => $this->employee_id,
             'role' => $this->role,
-            'department' => $this->department?->name,
+            'department' => $this->departmentNames(), // officers' teams, e.g. "IT, Finance"
             'access' => $this->access_status_for_company ?? 'none',
             'created_at' => $this->created_at?->toIso8601String(),
         ];

@@ -7,13 +7,15 @@ use App\Domain\Identity\Support\RoleEmailDomains;
 use App\Domain\Identity\Support\TwoFactorRules;
 use App\Domain\Security\Support\OwnerActivity;
 use App\Domain\Tenancy\Support\AdminCompany;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * "Edit user" on the Users page: first / last name, role, department.
+ * "Edit user" on the Users page: first / last name, role. Departments are managed on the Departments page
+ * (officer teams, 2026-11-29); an officer whose role changes leaves every department.
  *
  * ROLE CHANGE: the sign-in email follows the role (maria@Clerk.com → maria@Officer.com,
  * RoleEmailDomains), so it changes too, and the person is signed out everywhere: their next
@@ -42,7 +44,7 @@ class UpdateCompanyUser
             }
 
             $new = [];
-            foreach (['first_name', 'last_name', 'role', 'department_id'] as $field) {
+            foreach (['first_name', 'last_name', 'role'] as $field) {
                 $value = $data[$field] ?? null;
                 if ($target->{$field} != $value) {
                     $new[$field] = $value;
@@ -65,6 +67,9 @@ class UpdateCompanyUser
             $old = array_intersect_key($target->only(array_keys($new)), $new);
             $target->forceFill($new)->save();
 
+            // no longer an officer: they leave every department team (and stop heading any)
+            $leftDepartments = $roleChanged && $old['role'] === DepartmentTeam::MEMBER_ROLE ? DepartmentTeam::removeFromAll($target) : [];
+
             if ($roleChanged) {
                 OwnerActivity::signOutEverywhere($target);
                 TwoFactorRules::applyFor($target); // moved into Accounting / Supervisor while two-step is required
@@ -77,7 +82,8 @@ class UpdateCompanyUser
                 'table_name' => 'users',
                 'record_id' => $target->id,
                 'old_values' => $old,
-                'new_values' => ['first_name' => $target->first_name, 'last_name' => $target->last_name, ...$new],
+                'new_values' => ['first_name' => $target->first_name, 'last_name' => $target->last_name, ...$new,
+                    ...($leftDepartments !== [] ? ['left_departments' => $leftDepartments] : [])],
                 'ip_address' => $ip,
             ]);
 

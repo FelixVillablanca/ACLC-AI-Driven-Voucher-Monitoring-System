@@ -273,7 +273,8 @@ class SuperAdminCompaniesTest extends TestCase
     public function test_panel_overview_has_card_data_and_largest_departments(): void
     {
         $ops = Department::factory()->create(['company_id' => $this->apex->id, 'name' => 'Operations']);
-        User::factory()->count(2)->create(['company_id' => $this->apex->id, 'department_id' => $ops->id]);
+        User::factory()->officer()->count(2)->create(['company_id' => $this->apex->id])
+            ->each(fn (User $u) => $u->departments()->attach($ops->id)); // department = its officers (2026-11-29)
         User::factory()->create(['company_id' => $this->apex->id, 'two_factor_confirmed_at' => now(), 'two_factor_secret' => 'secret']);
 
         $this->as('GET', "/{$this->apex->id}")

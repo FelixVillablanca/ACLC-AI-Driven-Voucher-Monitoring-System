@@ -5,6 +5,8 @@ namespace Tests\Feature\Api;
 use App\Domain\AI\OpenAi\OpenAiClient;
 use App\Domain\AI\OpenAi\OpenAiSpend;
 use App\Domain\Platform\SystemSettings;
+use App\Domain\Reporting\Actions\GenerateReport;
+use App\Domain\Reporting\Support\ReportPeriod;
 use App\Jobs\WriteReportSummary;
 use App\Models\Company;
 use App\Models\Department;
@@ -55,6 +57,7 @@ class ReportsTest extends TestCase
         }
         $this->it = Department::factory()->for($this->apex)->create(['name' => 'IT & Systems']);
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Equipment'])->id;
+        $this->onTeam($this->officer, $this->it); // officers make reports for their own departments (2026-11-29)
         $this->approved('300000', '2026-09-10');
         $this->approved('200000', '2026-10-05');
         $this->approved('150000', '2026-10-20', 'Juan Personal Payee');
@@ -91,12 +94,12 @@ class ReportsTest extends TestCase
 
     public function test_generate_without_openai_freezes_figures(): void
     {
-        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10'])->assertCreated()
-            ->assertJsonPath('data.title', 'October 2026 · Monthly expense report')
+        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10', 'department_id' => $this->it->id])->assertCreated()
+            ->assertJsonPath('data.department.name', 'IT & Systems')
             ->assertJsonPath('data.figures.total_spend', '350000.00')
             ->assertJsonPath('data.figures.previous_spend', '300000.00')
             ->assertJsonPath('data.figures.change_pct', 17)
-            ->assertJsonPath('data.figures.departments.0.name', 'IT & Systems')
+            ->assertJsonPath('data.figures.categories.0.name', 'Equipment') // a department report has no per-department table
             ->json('data.id');
 
         $this->assertSame('not_set_up', FinancialReport::find($id)->summary_status);
@@ -117,7 +120,7 @@ class ReportsTest extends TestCase
     {
         $this->fakeOpenAi();
 
-        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10'])->assertCreated()->json('data.id');
+        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10', 'department_id' => $this->it->id])->assertCreated()->json('data.id');
 
         $report = FinancialReport::find($id);
         $this->assertSame('ready', $report->summary_status);
@@ -137,7 +140,7 @@ class ReportsTest extends TestCase
         config(['services.openai.key' => 'sk-test']); // OpenAI "set up"; every call below answers 429
         Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Rate limit']], 429)]);
         DB::table('system_settings')->updateOrInsert(['key' => SystemSettings::OPENAI_MONTHLY_CAP_USD], ['value' => json_encode('0.00'), 'group' => 'openai', 'updated_at' => now()]);
-        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10'])->assertCreated()->json('data.id');
+        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10', 'department_id' => $this->it->id])->assertCreated()->json('data.id');
         $this->assertSame('paused', FinancialReport::find($id)->summary_status);
         DB::table('system_settings')->where('key', SystemSettings::OPENAI_MONTHLY_CAP_USD)->delete();
 
@@ -158,11 +161,13 @@ class ReportsTest extends TestCase
 
     public function test_validation_preview_and_downloads(): void
     {
-        $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2027-01'])->assertStatus(422)->assertJsonValidationErrors(['period']);
+        $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2027-01', 'department_id' => $this->it->id])->assertStatus(422)->assertJsonValidationErrors(['period']);
+        // no company-wide reports for officers (2026-11-29): a department is always needed
+        $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10'])->assertStatus(422)->assertJsonValidationErrors(['department_id']);
         $this->api('POST', '/officer/reports', ['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-11-10'])->assertStatus(422)->assertJsonValidationErrors(['department_id']);
         $this->api('POST', '/officer/reports', ['type' => 'quarterly', 'period' => 'Q9'])->assertStatus(422);
 
-        $this->api('GET', '/officer/reports/preview?type=quarterly&period=2026-Q3')->assertOk()
+        $this->api('GET', "/officer/reports/preview?type=quarterly&period=2026-Q3&department_id={$this->it->id}")->assertOk()
             ->assertJsonPath('data.vouchers', 1)->assertJsonPath('data.total', '300000.00');
 
         $id = $this->api('POST', '/officer/reports', ['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-12-31', 'department_id' => $this->it->id,
@@ -182,14 +187,26 @@ class ReportsTest extends TestCase
 
         $this->assertSame(1, FinancialReport::where('company_id', $this->apex->id)->where('is_scheduled', true)->count());
         $this->assertDatabaseHas('financial_reports', ['is_scheduled' => true, 'title' => 'October 2026 · Monthly expense report', 'summary_status' => 'not_set_up']);
-        $this->assertDatabaseHas('notifications', ['recipient_id' => $this->officer->id, 'type' => 'report_ready']);
+        // it's company-wide: officers don't see those any more (2026-11-29), so they aren't told about it either
+        $this->assertDatabaseMissing('notifications', ['recipient_id' => $this->officer->id, 'type' => 'report_ready']);
+        $id = FinancialReport::where('is_scheduled', true)->value('id');
+        $this->api('GET', '/officer/reports')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->api('GET', "/officer/reports/{$id}")->assertNotFound();
     }
 
     public function test_tenancy_and_roles(): void
     {
         $this->getJson('/api/v1/officer/reports')->assertUnauthorized();
         $this->api('GET', '/officer/reports', [], $this->clerk)->assertForbidden();
-        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10'])->json('data.id');
+        $id = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10', 'department_id' => $this->it->id])->json('data.id');
+
+        // an officer of the same company who isn't on the IT team sees nothing of it and can't report on it
+        $notOnTeam = User::factory()->officer()->create(['company_id' => $this->apex->id]);
+        $notOnTeam->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        $this->api('GET', "/officer/reports/{$id}", [], $notOnTeam)->assertNotFound();
+        $this->api('GET', '/officer/reports', [], $notOnTeam)->assertJsonPath('meta.total', 0)->assertJsonPath('meta.my_departments', 0);
+        $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10', 'department_id' => $this->it->id], $notOnTeam)
+            ->assertStatus(422)->assertJsonValidationErrors(['department_id']);
 
         $outsider = User::factory()->officer()->create(['company_id' => $this->north->id]);
         $outsider->accessibleCompanies()->attach($this->north->id, ['granted_status' => 'accepted']);
@@ -205,10 +222,12 @@ class ReportsTest extends TestCase
         $supervisor = User::factory()->supervisor()->create(['first_name' => 'Ramon', 'last_name' => 'Dela Cruz', 'company_id' => $this->apex->id]);
         $supervisor->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
 
-        $monthly = $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10'])->assertCreated()
-            ->assertJsonPath('data.signoff.status', 'pending')->json('data.id');
+        // company-wide reports: officers can't make them any more (2026-11-29); made here like the automatic job does
+        $generate = app(GenerateReport::class);
+        $monthly = $generate->generate($this->apex, $this->officer, ReportPeriod::make('monthly', '2026-10'), null, [])->id;
+        $this->assertSame('pending', FinancialReport::find($monthly)->signoff_status);
         $this->assertDatabaseHas('notifications', ['recipient_id' => $supervisor->id, 'type' => 'report_signoff']);
-        $quarterly = $this->api('POST', '/officer/reports', ['type' => 'quarterly', 'period' => '2026-Q3'])->assertCreated()->json('data.id');
+        $quarterly = $generate->generate($this->apex, $this->officer, ReportPeriod::make('quarterly', '2026-Q3'), null, [])->id;
         $this->api('POST', '/officer/reports', ['type' => 'monthly', 'period' => '2026-10', 'department_id' => $this->it->id])->assertCreated()
             ->assertJsonPath('data.signoff.status', 'not_needed');
 
@@ -229,7 +248,7 @@ class ReportsTest extends TestCase
         $this->assertDatabaseHas('notifications', ['recipient_id' => $this->officer->id, 'type' => 'report_signoff']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'report_signed_off', 'record_id' => $monthly]);
         $this->api('POST', "/supervisor/reports/{$monthly}/signoff", [], $supervisor)->assertStatus(409)->assertJsonPath('code', 'REPORT_NOT_WAITING');
-        $this->api('GET', "/officer/reports/{$monthly}")->assertOk()->assertJsonPath('data.signoff.by', 'Ramon Dela Cruz');
+        $this->api('GET', "/officer/reports/{$monthly}")->assertNotFound(); // company-wide: the Supervisor's, not the officer's
 
         $this->api('POST', "/supervisor/reports/{$quarterly}/return", [], $supervisor)->assertStatus(422)->assertJsonValidationErrors(['note']);
         $this->api('POST', "/supervisor/reports/{$quarterly}/return", ['note' => 'Q3 is missing the Marketing refunds.'], $supervisor)->assertOk();
@@ -240,5 +259,33 @@ class ReportsTest extends TestCase
         $outsider = User::factory()->supervisor()->create(['company_id' => $this->north->id]);
         $outsider->accessibleCompanies()->attach($this->north->id, ['granted_status' => 'accepted']);
         $this->api('GET', "/supervisor/reports/{$monthly}", [], $outsider, $this->north->id)->assertNotFound();
+    }
+
+    /** "Generate company report" (user decision 2026-11-29): company-wide reports are made by a Supervisor, and signed off by another. */
+    public function test_a_supervisor_makes_company_reports_and_another_signs_them_off(): void
+    {
+        $ramon = User::factory()->supervisor()->create(['first_name' => 'Ramon', 'company_id' => $this->apex->id]);
+        $ana = User::factory()->supervisor()->create(['first_name' => 'Ana', 'company_id' => $this->apex->id]);
+        foreach ([$ramon, $ana] as $u) {
+            $u->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        }
+
+        $this->api('GET', '/supervisor/reports/preview?type=quarterly&period=2026-Q3', [], $ramon)->assertOk()->assertJsonPath('data.total', '300000.00');
+        $this->api('POST', '/supervisor/reports', ['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-10-31'], $ramon)
+            ->assertStatus(422)->assertJsonValidationErrors(['type']); // company reports are monthly or quarterly
+        $this->api('POST', '/supervisor/reports', ['type' => 'monthly', 'period' => '2027-01'], $ramon)->assertStatus(422)->assertJsonValidationErrors(['period']);
+
+        $id = $this->api('POST', '/supervisor/reports', ['type' => 'quarterly', 'period' => '2026-Q3'], $ramon)->assertCreated()
+            ->assertJsonPath('data.department', null)->assertJsonPath('data.signoff.status', 'pending')
+            ->assertJsonPath('data.figures.total_spend', '300000.00')->json('data.id');
+        $this->assertDatabaseHas('financial_reports', ['id' => $id, 'generated_by' => $ramon->id, 'department_id' => null]);
+
+        $this->api('GET', "/supervisor/reports/{$id}", [], $ramon)->assertJsonPath('data.made_by_me', true);
+        $this->api('POST', "/supervisor/reports/{$id}/signoff", [], $ramon)->assertStatus(403)->assertJsonPath('code', 'SELF_SIGNOFF');
+        $this->api('POST', "/supervisor/reports/{$id}/signoff", [], $ana)->assertOk()->assertJsonPath('data.signoff_status', 'signed');
+
+        // officers can't make them, and don't see them
+        $this->api('POST', '/supervisor/reports', ['type' => 'monthly', 'period' => '2026-10'])->assertForbidden();
+        $this->api('GET', "/officer/reports/{$id}")->assertNotFound();
     }
 }

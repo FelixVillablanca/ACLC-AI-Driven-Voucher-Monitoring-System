@@ -36,7 +36,8 @@ class AdminSearchTest extends TestCase
     public function test_finds_users_and_departments_of_the_admins_own_company(): void
     {
         $finance = Department::factory()->for($this->apex)->create(['name' => 'Finance', 'code' => 'FIN']);
-        User::factory()->create(['first_name' => 'Liza', 'last_name' => 'Santos', 'company_id' => $this->apex->id, 'department_id' => $finance->id]);
+        User::factory()->officer()->create(['first_name' => 'Liza', 'last_name' => 'Santos', 'company_id' => $this->apex->id])
+            ->departments()->attach($finance->id); // only officers are in departments (2026-11-29)
         Department::factory()->for($this->apex)->create(['name' => 'Lizard Lab', 'code' => 'LZ']);
 
         $this->actingAs($this->admin)

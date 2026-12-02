@@ -7,6 +7,7 @@ use App\Domain\AI\OpenAi\OpenAiSpend;
 use App\Domain\Audit\AuditTrail;
 use App\Domain\Reporting\Actions\GenerateReport;
 use App\Domain\Reporting\Queries\ReportDirectory;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reports\GenerateReportRequest;
@@ -20,7 +21,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The Accounting Officer's Financial reports (2026-11-27; Framer ARxG8Aa6F list, UmSNc_71u report, ZoAX4DKjk generate).
- * Company = X-Company-ID (role:accounting_officer + company). Another company's report = 404.
+ * Company = X-Company-ID (role:accounting_officer + company). Since 2026-11-29 an officer makes and sees only reports
+ * of the departments they're a member of (no company-wide reports); anything else = 404.
  *   GET  /officer/reports?type=&department=&search=&page=   list + stats + AI status
  *   GET  /officer/reports/preview?type=…                    "186 approved vouchers · ₱1,284,560 will be included"
  *   POST /officer/reports                                   generate (201; the AI summary follows in the background)
@@ -39,7 +41,7 @@ class ReportController extends Controller
             'department' => ['nullable', 'string', 'max:20'],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
-        $directory = new ReportDirectory($request->attributes->get('company'));
+        $directory = $this->directory($request);
         $page = $directory->list($request->query('type'), $request->query('department'), $request->query('search'));
 
         return response()->json([
@@ -49,7 +51,9 @@ class ReportController extends Controller
                 'company' => $request->attributes->get('company')->name,
                 'stats' => $directory->stats(),
                 'ai' => ['configured' => $openai->configured(), 'model' => $openai->model(), 'paused' => $openai->configured() && $spend->paused()],
-                'departments' => DB::table('departments')->where('company_id', $request->attributes->get('company')->id)->orderBy('name')->get(['id', 'name']),
+                'departments' => DB::table('departments')->where('company_id', $request->attributes->get('company')->id)
+                    ->whereIn('id', DepartmentTeam::departmentIdsOf($request->user()) ?: [0])->orderBy('name')->get(['id', 'name']),
+                'my_departments' => count(DepartmentTeam::departmentIdsOf($request->user())),
             ],
         ]);
     }
@@ -125,9 +129,14 @@ class ReportController extends Controller
         ]);
     }
 
+    private function directory(Request $request): ReportDirectory
+    {
+        return new ReportDirectory($request->attributes->get('company'), DepartmentTeam::departmentIdsOf($request->user()));
+    }
+
     private function find(Request $request, int $id): FinancialReport
     {
-        return FinancialReport::query()->where('company_id', $request->attributes->get('company')->id)
+        return $this->directory($request)->visible()
             ->with(['department:id,name', 'generator:id,first_name,last_name', 'signer:id,first_name,last_name'])->findOrFail($id);
     }
 

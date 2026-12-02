@@ -35,6 +35,8 @@ const TYPE_STYLE = {
   budget_alert: { tone: 'warning', icon: Wallet },
   system_alert: { tone: 'primary', icon: DatabaseBackup }, // backups (Super Admins)
   support_request: { tone: 'primary', icon: LifeBuoy }, // a clerk's "Contact support" message (Admins)
+  cheque_issued: { tone: 'success', icon: Wallet }, // the Supervisor wrote the cheque / one needs replacing (2026-11-29)
+  cheque_stale: { tone: 'warning', icon: Clock }, // a cheque goes stale soon / went stale
 }
 
 /** Each CATEGORY's label ("2 min ago · Security") and its icon once READ (grey circle). */

@@ -55,5 +55,5 @@ export function scoreLevel(score) {
   return n >= 0.8 ? 'high' : n >= 0.65 ? 'medium' : 'low'
 }
 
-/** Who flagged it, in words: the rule-based automatic check now, the AI model from Phase 5. */
+/** Who checked it, in words: 'model' = the company's AI model took part (Phase 5), 'rules' = the plain rules alone. */
 export const flagSourceText = (source) => (source === 'model' ? 'AI model' : 'Automatic check')

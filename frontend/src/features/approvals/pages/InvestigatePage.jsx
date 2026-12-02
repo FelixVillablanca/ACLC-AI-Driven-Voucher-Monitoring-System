@@ -165,7 +165,7 @@ function InvestigateScreen({ id }) {
                   (inv.checked ? 'Nothing stands out apart from the score.' : 'The automatic check hasn’t run on this voucher yet.')}
               </p>
               <p className="text-caption">
-                Written from the numbers on this page by the {flagSourceText(inv.source).toLowerCase()}, not by AI.
+                Written from the numbers on this page ({flagSourceText(inv.source).toLowerCase()}), not by a text-writing AI.
               </p>
               <div className="h-px bg-border" />
               {open ? (
@@ -344,7 +344,12 @@ function Signals({ signals }) {
             )}
             {signals.map((s) => (
               <tr key={s.key} className="border-b last:border-b-0">
-                <td className="text-body px-[18px] py-2.5">{s.label}</td>
+                <td className="text-body px-[18px] py-2.5">
+                  {s.label}
+                  {/* Phase 5: the AI model's reasons, and the plain checks it replaces (shown, not counted) */}
+                  {s.drivers?.length > 0 && <span className="text-caption block">Why: {s.drivers.join('; ')}</span>}
+                  {s.covered_by_model && <span className="text-caption block">Shown only: the AI model judges this now</span>}
+                </td>
                 <td className="text-body-strong px-3 py-2.5">{s.value ?? '—'}</td>
                 <td className="text-caption px-3 py-2.5">{s.normal}</td>
                 <td className="px-[18px] py-2.5">

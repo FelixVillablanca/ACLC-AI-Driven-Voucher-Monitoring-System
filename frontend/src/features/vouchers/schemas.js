@@ -50,7 +50,7 @@ export const voucherSchema = z.object({
 export const EMPTY_LINE = { description: '', quantity: '1', unit: '', unit_price: '' }
 
 /** The form's values from a saved voucher (or empty for a new one). */
-export function formValues(voucher, myDepartmentId) {
+export function formValues(voucher) {
   const s = (v) => (v === null || v === undefined ? '' : String(v))
   return {
     category_id: voucher?.category?.id ?? '',
@@ -59,7 +59,7 @@ export function formValues(voucher, myDepartmentId) {
     payee_email: s(voucher?.payee_email),
     payee_type_id: voucher?.payee_type_id ?? '',
     voucher_type_id: voucher?.voucher_type_id ?? '',
-    department_id: voucher ? (voucher.department_id ?? '') : (myDepartmentId ?? ''),
+    department_id: voucher?.department_id ?? '', // clerks have no department (2026-11-29): picked on each voucher
     description: s(voucher?.description),
     purpose: s(voucher?.purpose),
     reference_number: s(voucher?.reference_number),

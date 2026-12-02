@@ -32,8 +32,8 @@ class CrossCompanyDirectory
                 ->whereColumn('user_company_access.user_id', 'users.id')
                 ->where('user_company_access.company_id', $this->companyId)
                 ->whereIn('user_company_access.granted_status', ['accepted', 'pending']))
-            ->with(['company:id,name', 'department:id,name'])
-            ->addSelect(['users.*', 'previous' => DB::table('user_company_access')->select('kind')
+            ->with(['company:id,name', ...User::departmentsList()])
+            ->addSelect(['users.*', 'previous_access_kind' => DB::table('user_company_access')->select('kind')
                 ->whereColumn('user_company_access.user_id', 'users.id')
                 ->where('user_company_access.company_id', $this->companyId)
                 ->where('user_company_access.granted_status', 'denied')->limit(1)]);
@@ -46,14 +46,14 @@ class CrossCompanyDirectory
                 ->orWhere('users.last_name', 'like', $like)
                 ->orWhereRaw("CONCAT(users.first_name, ' ', users.last_name) LIKE ?", [$like])
                 ->orWhereHas('company', fn (Builder $c) => $c->where('name', 'like', $like))
-                ->orWhereHas('department', fn (Builder $d) => $d->where('name', 'like', $like)->orWhere('code', 'like', $like)));
+                ->orWhereHas('departments', fn (Builder $d) => $d->where('departments.name', 'like', $like)->orWhere('departments.code', 'like', $like)));
         }
 
         $page = $query->orderBy('users.first_name')->orderBy('users.last_name')->paginate($perPage);
         // the department is shown in the invite results too (user decision 2026-11-28)
         $page->getCollection()->transform(fn (User $u) => self::card($u) + [
-            'department' => $u->department?->name,
-            'previously_declined' => $u->previous !== null,
+            'department' => $u->departmentNames(),
+            'previously_declined' => $u->previous_access_kind !== null,
         ]);
 
         return $page;

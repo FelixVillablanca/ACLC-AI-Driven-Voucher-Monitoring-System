@@ -3,9 +3,11 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronDown, Loader2, TriangleAlert } from 'lucide-react'
 import toast from 'react-hot-toast'
+import BankSelect from '@/components/common/BankSelect'
 import FieldShell, { inputClass } from '@/components/common/FieldShell'
 import ModalShell from '@/components/common/ModalShell'
 import { useDebounce } from '@/hooks/useDebounce'
+import { bankHint } from '@/lib/banks'
 import { cn } from '@/lib/utils'
 import { createPayee, findSimilarPayees, updatePayee } from '../api'
 import { payeeFormValues, payeeSchema, toPayeePayload } from '../schemas'
@@ -16,9 +18,10 @@ import { announcePayeesChanged, PAY_VIA } from '../utils'
  * While the name or TIN is typed, the server is asked whether the payee is already on the list:
  * a same / similar name is a warning with "Use existing"; the same TIN can't be saved (shown in red).
  * Code differs from the frame: the warning isn't "AI" (it's a plain name / TIN comparison), and bank
- * details are asked only when the default payment is a bank transfer.
+ * details are asked only when the default payment is a bank transfer. The bank is picked from the company's bank
+ * list (`banks`, kept by the Admin, 2026-11-29).
  */
-export default function PayeeFormModal({ payee, types, companyName, prefillName = '', onClose, onSaved, onUseExisting }) {
+export default function PayeeFormModal({ payee, types, banks = [], companyName, prefillName = '', onClose, onSaved, onUseExisting }) {
   const editing = Boolean(payee)
   const [defaults] = useState(() => payeeFormValues(payee, prefillName))
   const {
@@ -30,7 +33,7 @@ export default function PayeeFormModal({ payee, types, companyName, prefillName 
   } = useForm({ resolver: zodResolver(payeeSchema), defaultValues: defaults })
   const [formError, setFormError] = useState(null)
 
-  const [name, tin, method] = useWatch({ control, name: ['name', 'tin', 'default_payment_method'] })
+  const [name, tin, method, bankName] = useWatch({ control, name: ['name', 'tin', 'default_payment_method', 'bank_name'] })
   const matches = useSimilar(useDebounce(name, 400), useDebounce(tin, 400), payee?.id)
   const sameTin = matches.find((m) => m.reason === 'same_tin')
   const lookAlike = matches.find((m) => m.reason !== 'same_tin')
@@ -155,8 +158,8 @@ export default function PayeeFormModal({ payee, types, companyName, prefillName 
               </FieldShell>
             )}
             {method === 'bank' && (
-              <FieldShell id="p-bank_name" label="Bank" error={errors.bank_name?.message}>
-                <input {...field('bank_name')} {...register('bank_name')} maxLength={150} placeholder="e.g. BDO Ayala" />
+              <FieldShell id="p-bank_name" label="Bank" error={errors.bank_name?.message} hint={bankHint(banks, bankName)}>
+                <BankSelect {...field('bank_name')} {...register('bank_name')} banks={banks} current={bankName} />
               </FieldShell>
             )}
             {method === 'bank' && (

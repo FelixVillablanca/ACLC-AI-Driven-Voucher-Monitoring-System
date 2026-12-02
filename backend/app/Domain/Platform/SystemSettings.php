@@ -25,7 +25,7 @@ class SystemSettings
 
     public const REVIEW_SLA_HOURS = 'approval.review_sla_hours';         // 48: Accounting should review a voucher within this (warning only)
 
-    public const BUDGET_CHANGE_SIGNOFF_ABOVE = 'budget.change_signoff_above'; // "250000.00": bigger budget edits need a Supervisor (2026-11-27)
+    // 'budget.change_signoff_above' (2026-11-27) was REMOVED 2026-11-29: every budget and change needs a Supervisor now
 
     public const ANOMALY_SENSITIVITY = 'ai.anomaly_sensitivity';         // relaxed | balanced | strict
 
@@ -72,12 +72,6 @@ class SystemSettings
             'group' => 'approval',
             'label' => 'Review within (hours)',
             'description' => 'How long a voucher may wait for Accounting. Past 75% of it the queue warns; it never blocks.',
-        ],
-        self::BUDGET_CHANGE_SIGNOFF_ABOVE => [
-            'value' => '250000.00',
-            'group' => 'approval',
-            'label' => 'Budget changes need sign-off above',
-            'description' => 'An Accounting Officer’s budget edit bigger than this waits for a Supervisor / Manager to sign it off.',
         ],
         self::ANOMALY_SENSITIVITY => [
             'value' => 'balanced',

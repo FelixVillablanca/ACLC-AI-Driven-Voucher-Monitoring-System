@@ -5,7 +5,7 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, Info, Load
 import toast from 'react-hot-toast'
 import ErrorState from '@/components/common/ErrorState'
 import Pill from '@/components/common/Pill'
-import { statusPill } from '@/features/vouchers'
+import { AiCategoryNote, statusPill } from '@/features/vouchers'
 import { PATHS } from '@/lib/constants'
 import { formatDate, formatMoney, formatTimeAgo } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
@@ -22,8 +22,8 @@ const PAY = { cash: 'Cash', bank: 'Bank transfer', cheque: 'Check' }
  * Left: the automatic check's flag (when flagged, with Investigate →), similar vouchers (a plain same-payee / close-amount check), a previous
  * return, details, lines. Right: "Your decision · Level 1": budget (before → after this voucher), checklist (a personal aid,
  * not saved), remarks, where it goes next, Approve / Return / Reject. After a decision → the next voucher.
- * Code differs from the frame: no receipts / attachment link (not built), no "AI 92%" on the category
- * (AI not switched on), budget box links to the department's Budgets page, "‹ 1 of 12 ›" follows the whole queue (oldest first).
+ * Code differs from the frame: no receipts / attachment link (not built); the category shows the AI category model's
+ * view ("AI agrees · 92%" or "AI would say …", Phase 5), budget box links to the department's Budgets page, "‹ 1 of 12 ›" follows the whole queue (oldest first).
  */
 export default function VoucherReviewPage() {
   const { id } = useParams()
@@ -386,6 +386,7 @@ function DetailsCard({ v }) {
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-caption">{label}</dt>
             <dd className={cn('text-body-strong break-words', !value && 'font-normal text-muted-foreground')}>{value || '—'}</dd>
+            {label === 'Category' && <AiCategoryNote ai={v.ai_category} />}
           </div>
         ))}
       </dl>

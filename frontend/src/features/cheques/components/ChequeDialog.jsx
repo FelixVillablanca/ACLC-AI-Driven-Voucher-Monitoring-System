@@ -1,18 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { Ban, BadgeCheck, HandCoins, NotebookPen } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import BankSelect from '@/components/common/BankSelect'
 import FieldShell, { inputClass } from '@/components/common/FieldShell'
 import { normalizeApiError } from '@/lib/apiError'
+import { bankHint } from '@/lib/banks'
 import { formatDate, formatMoney } from '@/lib/formatters'
-import { moveCheque, recordCheque } from '../api'
+import { listBanks, moveCheque, recordCheque } from '../api'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
 /**
  * One dialog for every cheque step (cheque register, 2026-11-29):
- *   mode 'record'  cheque no. + cheque date + bank      (voucher = { id, number, amount, payee_name })
+ *   mode 'record'  cheque no. + cheque date + bank      (voucher = { id, number, amount, payee_name }; the Supervisor,
+ *                  2026-11-29: the clerk who made the voucher is told the number)
  *   mode 'release' who picked it up                      (cheque)
  *   mode 'clear'   the day the bank paid it              (cheque)
  *   mode 'cancel'  why (spoiled, lost, wrong amount…)    (cheque)
@@ -30,19 +33,33 @@ export default function ChequeDialog({ mode, voucher, cheque, onDone, onClose })
   }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // the Bank dropdown: the company's bank list (2026-11-29); null while loading
+  const [banks, setBanks] = useState(null)
+  const [banksError, setBanksError] = useState(null)
+
+  useEffect(() => {
+    if (mode !== 'record') return undefined
+    const ctrl = new AbortController()
+    listBanks({ signal: ctrl.signal })
+      .then(setBanks)
+      .catch((err) => {
+        if (!ctrl.signal.aborted) setBanksError(normalizeApiError(err))
+      })
+    return () => ctrl.abort()
+  }, [mode])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const fieldError = (key) => error?.errors?.[key]?.[0]
 
   const config = {
     record: {
-      title: 'Record the cheque',
+      title: 'Enter the cheque number',
       description: `${voucher?.number ?? ''} · ${formatMoney(voucher?.amount)} to ${voucher?.payee_name ?? 'the payee'}`,
-      confirm: 'Record cheque',
+      confirm: 'Save and tell the clerk',
       icon: { icon: NotebookPen, tone: 'primary' },
       tone: 'primary',
       fields: ['cheque_number', 'cheque_date', 'bank_name'],
-      success: 'Cheque recorded. The payment PDF now shows it.',
+      success: 'Cheque saved. The clerk was told its number, and the payment PDF shows it.',
     },
     release: {
       title: `Release cheque ${cheque?.cheque_number ?? ''}?`,
@@ -64,12 +81,13 @@ export default function ChequeDialog({ mode, voucher, cheque, onDone, onClose })
     },
     cancel: {
       title: `Cancel cheque ${cheque?.cheque_number ?? ''}?`,
-      description: 'Write “CANCELLED” across the paper cheque and keep it. You can record a replacement cheque afterwards.',
+      description:
+        'Write “CANCELLED” across the paper cheque and keep it. A Supervisor then writes a replacement and you’re told its number.',
       confirm: 'Cancel cheque',
       icon: { icon: Ban, tone: 'danger' },
       tone: 'danger',
       fields: ['reason'],
-      success: 'Cheque cancelled. You can record a replacement on the voucher.',
+      success: 'Cheque cancelled. The Supervisors were asked for a replacement cheque.',
     },
   }[mode]
 
@@ -137,19 +155,27 @@ export default function ChequeDialog({ mode, voucher, cheque, onDone, onClose })
                 aria-invalid={Boolean(fieldError('cheque_date'))}
               />
             </FieldShell>
-            <FieldShell id="cheque-bank" label="Bank" required error={fieldError('bank_name')} hint="The bank the cheque is drawn on">
-              <input
+            <FieldShell
+              id="cheque-bank"
+              label="Bank"
+              required
+              error={fieldError('bank_name') ?? (banksError ? `Couldn’t load the banks: ${banksError.message}` : undefined)}
+              hint={banks ? (bankHint(banks, form.bank_name) ?? 'The bank the cheque is drawn on') : 'Loading the banks…'}
+            >
+              <BankSelect
                 id="cheque-bank"
                 value={form.bank_name}
                 onChange={set('bank_name')}
-                className={inputClass}
+                banks={banks ?? []}
+                disabled={!banks}
                 aria-invalid={Boolean(fieldError('bank_name'))}
-                placeholder="e.g. BDO"
-                maxLength={150}
               />
             </FieldShell>
           </div>
-          <p className="text-caption">A cheque goes stale 180 days after its date. You’ll get a reminder 30 days before.</p>
+          <p className="text-caption">
+            A cheque goes stale 180 days after its date. The clerk hands it to the payee and marks it released; they’re reminded 30 days
+            before it goes stale.
+          </p>
         </>
       )}
 

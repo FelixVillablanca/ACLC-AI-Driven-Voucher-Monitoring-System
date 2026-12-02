@@ -2,10 +2,13 @@
 
 namespace App\Domain\Vouchers\Cheques;
 
+use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Audit\AuditTrail;
 use App\Domain\Vouchers\Support\PaymentSlipPdf;
 use App\Exceptions\ApiException;
 use App\Models\Cheque;
+use App\Models\Company;
+use App\Models\Notification;
 use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Database\QueryException;
@@ -14,8 +17,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Recording a cheque and moving it along (cheque register, user decisions 2026-11-29). Done by the Accounting Clerk
- * who made the voucher (the controller only finds the clerk's own vouchers / cheques).
+ * Recording a cheque and moving it along (cheque register, user decisions 2026-11-29).
+ * RECORD is the Supervisor's (they hold the chequebook; "Cheques to issue", user decision 2026-11-29): the clerk who
+ * made the voucher gets a `cheque_issued` bell notice with the voucher and cheque numbers. RELEASE / CLEAR / CANCEL
+ * stay with that clerk (the controller only finds the clerk's own cheques). A cancelled cheque puts the voucher back on
+ * the Supervisors' list, and they're told.
  *
  *   record   approved cheque voucher, no live cheque yet       409 VOUCHER_NOT_APPROVED / NOT_A_CHEQUE_VOUCHER / CHEQUE_ALREADY_RECORDED
  *   release  issued → released (who picked it up)              409 INVALID_CHEQUE_STATUS
@@ -28,10 +34,11 @@ use Illuminate\Validation\ValidationException;
 class ManageCheques
 {
     /** @param  array{cheque_number: string, cheque_date: string, bank_name: string}  $data */
-    public function record(Voucher $voucher, User $clerk, array $data, ?string $ip): Cheque
+    public function record(Voucher $voucher, User $supervisor, array $data, ?string $ip): Cheque
     {
+        $clerk = $supervisor; // who recorded it (created_by)
         try {
-            return DB::transaction(function () use ($voucher, $clerk, $data, $ip) {
+            $cheque = DB::transaction(function () use ($voucher, $clerk, $data, $ip) {
                 $v = Voucher::query()->lockForUpdate()->findOrFail($voucher->id);
                 PaymentSlipPdf::ensureApproved($v);
                 if ($v->payment_method !== 'cheque') {
@@ -72,6 +79,47 @@ class ManageCheques
             }
             throw $e;
         }
+
+        $this->tellClerk($cheque);
+
+        return $cheque;
+    }
+
+    /** "Cheque 0001231 (BDO) is ready for AH-2026-0042": to the clerk who made the voucher (after the commit). */
+    private function tellClerk(Cheque $c): void
+    {
+        $v = Voucher::query()->find($c->voucher_id, ['id', 'voucher_number', 'created_by']);
+        if (! $v) {
+            return;
+        }
+        Notification::create([
+            'recipient_id' => $v->created_by,
+            'type' => 'cheque_issued',
+            'title' => "Cheque {$c->cheque_number} is ready for {$v->voucher_number}",
+            'message' => sprintf('%s wrote cheque %s (%s), dated %s, for %s to %s. Give it to the payee, then mark it released.',
+                trim(($c->creator?->first_name ?? 'A Supervisor').' '.($c->creator?->last_name ?? '')), $c->cheque_number, $c->bank_name,
+                $c->cheque_date->format('M j, Y'), '₱'.number_format((float) $c->amount, 2), $c->payee_name),
+            'voucher_id' => $v->id,
+        ]);
+    }
+
+    /** A cancelled / stale cheque: the voucher is back on "Cheques to issue", so the Supervisors are told. */
+    public function tellSupervisorsToReissue(Cheque $c, string $why): void
+    {
+        $company = Company::query()->find($c->company_id);
+        $number = (string) Voucher::query()->whereKey($c->voucher_id)->value('voucher_number');
+        if (! $company) {
+            return;
+        }
+        foreach (ApprovalRoute::supervisorsOf($company) as $s) {
+            Notification::create([
+                'recipient_id' => $s->id,
+                'type' => 'cheque_issued',
+                'title' => "{$number} needs a new cheque",
+                'message' => "Cheque {$c->cheque_number} ({$c->bank_name}) {$why}. Write a new cheque and enter its number in Cheques to issue.",
+                'voucher_id' => $c->voucher_id,
+            ]);
+        }
     }
 
     public function release(Cheque $cheque, User $clerk, string $receivedBy, ?string $ip): Cheque
@@ -96,9 +144,12 @@ class ManageCheques
 
     public function cancel(Cheque $cheque, User $clerk, string $reason, ?string $ip): Cheque
     {
-        return $this->move($cheque, 'cancelled', $clerk, $ip, fn () => [
+        $c = $this->move($cheque, 'cancelled', $clerk, $ip, fn () => [
             'cancel_reason' => $reason, 'cancelled_at' => now(), 'cancelled_by' => $clerk->id,
         ]);
+        $this->tellSupervisorsToReissue($c, "was cancelled by {$clerk->first_name} {$clerk->last_name} (“{$reason}”)");
+
+        return $c;
     }
 
     /** One status step under a row lock; $fields(Cheque) returns the extra columns (or throws a 422). */

@@ -29,7 +29,7 @@ export default function UserCreatedPanel({ result, onCreateAnother, onDone }) {
             <p className="text-card-title">{user.full_name} was created</p>
             <p className="text-body text-muted-foreground">
               {ROLE_LABELS[user.role]} · {user.company?.name}
-              {user.department ? ` · ${user.department.name}` : ''}
+              {user.departments?.length ? ` · ${user.departments.map((d) => d.name).join(', ')}` : ''}
             </p>
           </div>
         </div>

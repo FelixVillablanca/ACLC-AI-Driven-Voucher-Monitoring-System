@@ -1,10 +1,11 @@
 import ModalShell from '@/components/common/ModalShell'
+import { isAiForecast } from '../utils'
 
 /**
- * "ⓘ How it's calculated" (Framer sjtX1kKqt header button). Plain words, real method: a straight-line trend
- * (linear regression) in Laravel until Phase 5's AI model takes over.
+ * "ⓘ How it's calculated" (Framer sjtX1kKqt header button). Plain words, real method: Linear Regression, fitted by
+ * the AI service (method 'model', Phase 5) or by ADVMS itself with the same formulas while it's off.
  */
-export default function HowCalculatedDialog({ minMonths, onClose }) {
+export default function HowCalculatedDialog({ minMonths, method, onClose }) {
   return (
     <ModalShell
       title="How the forecast is calculated"
@@ -34,8 +35,10 @@ export default function HowCalculatedDialog({ minMonths, onClose }) {
         </Step>
         <p className="text-caption rounded-lg bg-muted px-3 py-2.5">
           It needs at least {minMonths} months of approved spending. It’s worked out again on the 1st of every month (or when you press
-          Recalculate). One-off purchases and seasons aren’t predicted by a straight line, so check “What’s driving it” too. The AI model
-          planned for later will replace this method.
+          Recalculate). One-off purchases and seasons aren’t predicted by a straight line, so check “What’s driving it” too.{' '}
+          {isAiForecast(method)
+            ? 'This forecast was made by the AI service (a machine-learning Linear Regression model).'
+            : 'The AI service wasn’t available for this forecast, so ADVMS worked it out itself with the same formulas.'}
         </p>
       </div>
       <div className="flex justify-end border-t bg-muted px-6 py-3.5">

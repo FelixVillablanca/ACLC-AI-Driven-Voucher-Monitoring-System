@@ -36,6 +36,9 @@ enum NotificationType: string
     // Cheque register (added 2026-11-29): "a cheque goes stale in 30 days" / "a cheque was marked stale"
     case ChequeStale = 'cheque_stale';
 
+    // Cheque numbers (added 2026-11-29): the Supervisor entered the cheque number for the clerk's voucher
+    case ChequeIssued = 'cheque_issued';
+
     // Help & guides (added 2026-11-26): a clerk's "Contact support" message, to their company's Admin
     case SupportRequest = 'support_request';
 
@@ -48,7 +51,7 @@ enum NotificationType: string
     public function category(): string
     {
         return match ($this) {
-            self::VoucherApproved, self::VoucherRejected, self::VoucherPending, self::VoucherReturned, self::DraftExpiry, self::ChequeStale => 'vouchers',
+            self::VoucherApproved, self::VoucherRejected, self::VoucherPending, self::VoucherReturned, self::DraftExpiry, self::ChequeStale, self::ChequeIssued => 'vouchers',
             self::AnomalyFlagged => 'ai',
             self::BudgetAlert, self::BudgetChange => 'budgets',
             self::SecurityAlert => 'security',

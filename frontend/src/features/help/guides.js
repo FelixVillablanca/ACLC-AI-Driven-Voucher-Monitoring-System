@@ -46,7 +46,7 @@ export const GUIDES = [
           {
             list: [
               'Payee: who gets paid and their payee type. Start typing a saved payee and pick it: its type, payment method and bank details fill in for you.',
-              'Details: the category, the department, and what the voucher is for (description or purpose). The department starts as your own; pick another if the spending belongs to it, because that department’s budget is charged. Voucher type, due date, priority and a reference number are optional.',
+              'Details: the category, the department, and what the voucher is for (description or purpose). Pick the department the spending belongs to: its Accounting Officers review the voucher and its budget is charged. A department marked “no officers yet” can’t receive vouchers until your Admin adds one. Voucher type, due date, priority and a reference number are optional.',
               'Payment: cash, bank transfer or cheque. A bank transfer needs the bank, account number and account name.',
               'Lines: each item with a quantity, unit and unit price. The total is added up for you (the server adds it again, to the centavo). Up to 50 lines.',
             ],
@@ -61,7 +61,7 @@ export const GUIDES = [
           {
             list: [
               'Save draft keeps it private to you. While you edit a draft, it also saves itself every 30 seconds.',
-              'Save & submit sends it to the Accounting Officers. If something is missing, it stays a draft and the missing fields are marked.',
+              'Save & submit sends it to the Accounting Officers of the voucher’s department. If something is missing, or the department has no officers yet, it stays a draft and the field is marked.',
               'On submit the voucher gets its number, like ABC-2026-0001, and keeps it from then on.',
             ],
           },
@@ -93,7 +93,10 @@ export const GUIDES = [
             p: 'Right after you submit, ADVMS compares the voucher with past spending for the same department, payee and category. If something looks unusual, the voucher is marked “Flagged” with a score from 0 to 1 and a short reason, and Accounting looks at it more closely.',
           },
           { p: 'A flag is not a rejection. A person still reviews every voucher, and Accounting can clear a flag as a false alarm.' },
-          { note: 'For now the check is a set of plain rules. An AI model comes in a later update.', tone: 'info' },
+          {
+            note: 'An AI model learns what your company’s vouchers normally look like and rates how unusual a new one is. Plain rules check duplicates and budgets next to it. Until your company has 30 past vouchers, the plain rules check alone.',
+            tone: 'info',
+          },
           {
             note: '“Amount is 2.4× the 6-month average for IT equipment in Finance Operations.”',
             title: 'Example of a reason (not a real voucher)',
@@ -274,7 +277,7 @@ export const GUIDES = [
   {
     slug: 'paying-by-cheque',
     title: 'Paying by cheque',
-    summary: 'Record the cheque after the final approval, release it, and mark it cleared.',
+    summary: 'A Supervisor writes the cheque and sends you its number; you release it and mark it cleared.',
     category: 'Vouchers',
     icon: NotebookTabs,
     tone: 'primary',
@@ -286,7 +289,7 @@ export const GUIDES = [
         title: 'How a cheque payment works',
         blocks: [
           {
-            p: 'ADVMS doesn’t print cheques: they come from your company’s bank cheque book and are signed by the company’s signatories. ADVMS keeps the record of each cheque.',
+            p: 'ADVMS doesn’t print cheques: they come from your company’s bank chequebook, which a Supervisor / Manager keeps. After the final approval the Supervisor writes the cheque and enters its number in ADVMS, and you get a bell notice with the voucher and cheque numbers. No need to go and ask for it.',
           },
           {
             flow: [
@@ -304,8 +307,8 @@ export const GUIDES = [
         blocks: [
           {
             list: [
-              'Record cheque: once the voucher has its final approval and the cheque is written, open the voucher and type the cheque number, cheque date and bank. A post-dated cheque is fine (up to 180 days ahead).',
-              'Payment PDF: after recording, the cheque payment slip shows the cheque number, date and bank instead of blank lines. The payee signs “Received by” when they pick it up.',
+              'Wait for the notice: “Cheque 0001231 is ready for …”. Until then the voucher’s Cheque card says it’s waiting for a Supervisor.',
+              'Payment PDF: once the cheque is entered, the cheque payment slip shows its number, date and bank instead of blank lines. The payee signs “Received by” when they pick it up.',
               'Mark released: when the payee picks up the cheque, type the name of the person who received it.',
               'Mark cleared: when the amount leaves the company’s bank account (check the bank statement), choose that date.',
             ],
@@ -320,13 +323,13 @@ export const GUIDES = [
         blocks: [
           {
             list: [
-              'Cancel cheque (with a reason) if it was spoiled, lost or written wrong. Write “CANCELLED” across the paper cheque and keep it. Then record the replacement cheque on the same voucher.',
-              'A cheque goes stale 180 days after its date, because the bank won’t pay it any more. You get a reminder in the bell 30 days before. If it still isn’t cleared, ADVMS marks it stale, and you can record a replacement.',
+              'Cancel cheque (with a reason) if it was spoiled, lost or written wrong. Write “CANCELLED” across the paper cheque and keep it. The Supervisors are told, write a replacement, and you get its number.',
+              'A cheque goes stale 180 days after its date, because the bank won’t pay it any more. You get a reminder in the bell 30 days before. If it still isn’t cleared, ADVMS marks it stale and the Supervisors write a replacement.',
               'A cheque number can be used only once per bank in your company, so a typing mistake is caught.',
             ],
           },
           {
-            note: 'Accounting Officers and Supervisors can see the company’s cheques too, but only you, the clerk who made the voucher, can record or change them.',
+            note: 'Accounting Officers and Supervisors can see the company’s cheques too. Only a Supervisor enters a cheque number, and only you, the clerk who made the voucher, mark it released, cleared or cancelled.',
             tone: 'info',
           },
         ],
@@ -392,7 +395,7 @@ export const FAQS = [
   {
     q: 'How is the AI category suggestion made?',
     a: () =>
-      'It isn’t switched on yet. When it is, ADVMS will read your description and suggest a category with a confidence score. You always choose the category yourself.',
+      'A machine-learning model reads the words on the voucher (payee, description, purpose and line items, never the amounts) and compares them with your company’s past reviewed vouchers. Under Category you see “AI suggests Office supplies · 87% sure” with a Use it button. It shows only when it is sure enough, learns again every night, and starts once your company has at least 20 reviewed vouchers in 2 or more categories. You always choose the category yourself.',
   },
   {
     q: 'Why was my draft deleted?',

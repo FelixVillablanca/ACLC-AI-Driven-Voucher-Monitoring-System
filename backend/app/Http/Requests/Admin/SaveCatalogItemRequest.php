@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
  * PATCH /api/v1/admin/catalog/{kind}/{id}   edit (+ updated_at from when the form opened)
  *   categories:              { name, code?, description? }
  *   voucher_types / payee_types: { name }
+ *   banks:                   { name, code? }   e.g. "BDO Unibank" / "BDO" (2026-11-29)
  * Names (and category codes) are unique inside the Admin's company, letter case ignored; a category
  * also can't copy a built-in category's name or code. Another company may use the same names.
  */
@@ -37,7 +38,9 @@ class SaveCatalogItemRequest extends FormRequest
         $id = $this->route('id') ? (int) $this->route('id') : null;
         $companyId = (int) $this->user()?->company_id;
         $isCategory = $kind === 'categories';
-        $table = ['categories' => 'voucher_categories', 'voucher_types' => 'voucher_types', 'payee_types' => 'payee_types'][$kind] ?? 'voucher_types';
+        $hasCode = $isCategory || $kind === 'banks';
+        $table = ['categories' => 'voucher_categories', 'voucher_types' => 'voucher_types', 'payee_types' => 'payee_types',
+            'banks' => 'company_banks'][$kind] ?? 'voucher_types';
 
         // own company's items (+ the built-in categories), never this item itself
         $scope = fn (Builder $q) => $isCategory
@@ -51,8 +54,10 @@ class SaveCatalogItemRequest extends FormRequest
             'updated_at' => ['nullable', 'string', 'max:40'],
         ];
 
-        if ($isCategory) {
+        if ($hasCode) {
             $rules['code'] = ['nullable', 'string', 'max:20', 'regex:/^[A-Z0-9]+(-[A-Z0-9]+)*$/', $unique('code')];
+        }
+        if ($isCategory) {
             $rules['description'] = ['nullable', 'string', 'max:500'];
         }
 

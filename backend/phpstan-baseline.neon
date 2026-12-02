@@ -1,0 +1,1033 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method App\\Domain\\AI\\Anomaly\\RuleBasedAnomalyCheck\:\:amount\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Domain/AI/Anomaly/RuleBasedAnomalyCheck.php
+
+		-
+			message: '#^Method App\\Domain\\AI\\Forecasting\\ForecastBoard\:\:forecasts\(\) should return Illuminate\\Support\\Collection\<int\|string, Illuminate\\Support\\Collection\<string, object\>\> but returns Illuminate\\Support\\Collection\<\(int\|string\), Illuminate\\Support\\Collection\<string, stdClass\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/AI/Forecasting/ForecastBoard.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<float\|int\|string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Domain/AI/Forecasting/LinearTrend.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Domain/Approvals/Actions/FinalReview.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Domain/Approvals/Actions/ReviewVoucher.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{voucher\: App\\Models\\Voucher, forwarded\: bool, supervisors\: list\<string\>\}\)\|\(callable\(stdClass, int\)\: array\{voucher\: App\\Models\\Voucher, forwarded\: bool, supervisors\: list\<string\>\}\), Closure\(App\\Models\\Voucher\)\: array\{voucher\: App\\Models\\Voucher, forwarded\: bool, supervisors\: list\<string\>\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Approvals/Actions/ReviewVoucher.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|\(callable\(stdClass, int\)\: bool\)\|null, Closure\(App\\Models\\Voucher\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Approvals/Actions/ReviewVoucher.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: app/Domain/Approvals/Queries/ReviewQueue.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Domain/Approvals/Support/ReviewOptions.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>full_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Audit/AuditDescriber.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Budgets/Actions/DecideBudgetChange.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$company_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Actions/ManageCatalogItem.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Actions/ManageCatalogItem.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Actions/ManageCatalogItem.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 6
+			path: app/Domain/Catalog/Actions/ManageCatalogItem.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$updated_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Actions/ManageCatalogItem.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Payee\:\:\$approved_ytd\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Payees/PayeeDirectory.php
+
+		-
+			message: '#^Method App\\Domain\\Catalog\\Payees\\PayeeDirectory\:\:find\(\) should return App\\Models\\Payee but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Catalog/Payees/PayeeDirectory.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$company_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Support/CatalogKind.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Support/CatalogKind.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Catalog/Support/CatalogKind.php
+
+		-
+			message: '#^Method App\\Domain\\Catalog\\Support\\CatalogKind\:\:query\(\) should return Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\> but returns Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\CompanyBank\>\|Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\PayeeType\>\|Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\VoucherCategory\>\|Illuminate\\Database\\Eloquent\\Builder\<App\\Models\\VoucherType\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Catalog/Support/CatalogKind.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Domain/Identity/Account/AccountOverview.php
+
+		-
+			message: '#^Match arm comparison between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' is always false\.$#'
+			identifier: match.alwaysFalse
+			count: 1
+			path: app/Domain/Identity/Account/SupportContacts.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Domain/Identity/Actions/AuthenticateUser.php
+
+		-
+			message: '#^Dead catch \- Illuminate\\Database\\QueryException is never thrown in the try block\.$#'
+			identifier: catch.neverThrown
+			count: 1
+			path: app/Domain/Identity/Actions/CancelInvitation.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Domain/Identity/Actions/DeactivateAccount.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$employee_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$personal_email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Parameter \#1 \$admin of method App\\Domain\\Identity\\Actions\\ExpireUnassignedAdmins\:\:deleteIfUnused\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Parameter \#1 \$callback of static method Illuminate\\Database\\Connection\:\:transaction\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Parameter \#1 \$user of static method App\\Domain\\Identity\\Queries\\UnassignedAdmins\:\:deadlineFor\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Parameter \#1 \$user of static method App\\Domain\\Security\\Support\\OwnerActivity\:\:signOutEverywhere\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Identity/Actions/ExpireUnassignedAdmins.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Domain/Identity/Actions/ReactivateAccount.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Identity/CompanyUsers/SetCompanyUserStatus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Domain/Identity/CompanyUsers/SetCompanyUserStatus.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Identity/CompanyUsers/SetCompanyUserStatus.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withAccountStatus\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Domain/Identity/Queries/AdminDirectory.php
+
+		-
+			message: '#^Method App\\Domain\\Identity\\Queries\\AdminSearch\:\:run\(\) should return array\{users\: Illuminate\\Support\\Collection\<int, App\\Models\\User\>, departments\: Illuminate\\Support\\Collection\<int, App\\Models\\Department\>\} but returns array\{users\: Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>, departments\: Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Department\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Identity/Queries/AdminSearch.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withAccountStatus\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Domain/Identity/Queries/CompanyUserDirectory.php
+
+		-
+			message: '#^Method App\\Domain\\Identity\\Queries\\CompanyUserDirectory\:\:find\(\) should return App\\Models\\User but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Identity/Queries/CompanyUserDirectory.php
+
+		-
+			message: '#^Method App\\Domain\\Identity\\Queries\\UnassignedAdmins\:\:deadlineFor\(\) should return Illuminate\\Support\\Carbon\|null but returns Carbon\\Carbon\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Identity/Queries/UnassignedAdmins.php
+
+		-
+			message: '#^Left side of && is always false\.$#'
+			identifier: booleanAnd.leftAlwaysFalse
+			count: 2
+			path: app/Domain/Identity/Support/AccountActions.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: app/Domain/Identity/Support/AccountActions.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Domain/Identity/Support/AccountActions.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 2
+			path: app/Domain/Identity/Support/AdminExport.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 2
+			path: app/Domain/Identity/Support/AdminExport.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Identity/Support/AdminExport.php
+
+		-
+			message: '#^Method App\\Domain\\Platform\\FailedJobs\:\:rowsOrFail\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Platform/FailedJobs.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Domain/Platform/GlobalSettingRules.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withAccountStatus\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Domain/Reporting/Queries/AdminDashboardSummary.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Domain/Reporting/Queries/ReportDirectory.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Company\:\:\$suspended_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Reporting/Queries/SuperAdminDashboardSummary.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>created_at" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Security/Actions/WatchSignIns.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>full_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Security/Support/OwnerActivity.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Domain/Tenancy/Actions/AssignCompanyAdmin.php
+
+		-
+			message: '#^Method App\\Domain\\Tenancy\\Actions\\AssignCompanyAdmin\:\:assign\(\) should return App\\Models\\User but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Tenancy/Actions/AssignCompanyAdmin.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Actions/GrantCompanyAccess.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Domain/Tenancy/Actions/GrantCompanyAccess.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Actions/GrantCompanyAccess.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Support\\HigherOrderCollectionProxy\<string, Illuminate\\Database\\Eloquent\\Model, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\>\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Actions/GrantCompanyAccess.php
+
+		-
+			message: '#^Method App\\Domain\\Tenancy\\Actions\\GrantCompanyAccess\:\:handle\(\) should return list\<App\\Models\\User\> but returns array\<int, Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Tenancy/Actions/GrantCompanyAccess.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Company\:\:\$suspended_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Actions/ReactivateCompany.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Company\:\:\$suspended_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Actions/ReactivateCompany.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Company\:\:\$suspension_reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Actions/ReactivateCompany.php
+
+		-
+			message: '#^Parameter \#1 \$user of static method App\\Domain\\Identity\\Support\\AccountStanding\:\:problem\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Tenancy/Actions/SuspendCompany.php
+
+		-
+			message: '#^Parameter \#1 \$user of static method App\\Domain\\Security\\Support\\OwnerActivity\:\:signOutEverywhere\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Tenancy/Actions/SuspendCompany.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Department\:\:\$users_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Queries/CompanyProfile.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\|string\)\: array\{id\: int\<0, max\>, name\: string, users_count\: int\}, Closure\(App\\Models\\Department\)\: array\{id\: int\<0, max\>, name\: string, users_count\: int\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Tenancy/Queries/CompanyProfile.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\:\:\$previous_access_kind\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Queries/CrossCompanyDirectory.php
+
+		-
+			message: '#^Method App\\Domain\\Tenancy\\Queries\\DepartmentDirectory\:\:detail\(\) should return App\\Models\\Department but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Tenancy/Queries/DepartmentDirectory.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Company\:\:\$suspension_reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Tenancy/Support/CompanyExport.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 4
+			path: app/Domain/Tenancy/Support/CompanyExport.php
+
+		-
+			message: '#^Offset ''corporate''\|''government''\|''ngo''\|''other''\|''school'' on array\{school\: ''School'', corporate\: ''Corporation'', government\: ''Government'', ngo\: ''NGO'', other\: ''Organisation''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Domain/Tenancy/Support/CompanyExport.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>full_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Domain/Tenancy/Support/CompanyExport.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$updated_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Domain/Vouchers/Actions/DeleteVoucherDrafts.php
+
+		-
+			message: '#^Parameter \#1 \$draft of static method App\\Domain\\Vouchers\\Actions\\DeleteVoucherDrafts\:\:forget\(\) expects App\\Models\\Voucher, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Vouchers/Actions/DeleteVoucherDrafts.php
+
+		-
+			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(App\\Models\\Voucher\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Vouchers/Actions/DeleteVoucherDrafts.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Domain/Vouchers/Actions/PruneExpiredDrafts.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{description\: string, quantity\: float\|int\|string, unit\?\: string\|null, unit_price\: float\|int\|string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Domain/Vouchers/Actions/SaveVoucherDraft.php
+
+		-
+			message: '#^Offset ''cancelled''\|''cleared''\|''issued''\|''released''\|''stale'' on array\{issued\: array\{''released'', ''cancelled''\}, released\: array\{''cleared'', ''cancelled''\}, cleared\: array\{\}, stale\: array\{\}, cancelled\: array\{\}\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Domain/Vouchers/Cheques/ChequeRules.php
+
+		-
+			message: '#^Parameter \#1 \$chequeDate of static method App\\Domain\\Vouchers\\Cheques\\ChequeRules\:\:staleOn\(\) expects Illuminate\\Support\\Carbon, Carbon\\Carbon given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Vouchers/Cheques/ChequeRules.php
+
+		-
+			message: '#^Offset ''cancelled''\|''cleared''\|''issued''\|''released''\|''stale'' on array\{issued\: ''Issued'', released\: ''Released'', cleared\: ''Cleared'', stale\: ''Stale'', cancelled\: ''Cancelled''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Domain/Vouchers/Cheques/ManageCheques.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>first_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Vouchers/Cheques/ManageCheques.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>last_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Vouchers/Cheques/ManageCheques.php
+
+		-
+			message: '#^Parameter \#1 \$chequeDate of static method App\\Domain\\Vouchers\\Cheques\\ChequeRules\:\:staleOn\(\) expects Illuminate\\Support\\Carbon, Carbon\\Carbon given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Vouchers/Cheques/MarkStaleCheques.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int\<0, max\>, voucher_number\: string, payee_name\: string\|null, returned_by\: string\|null, returned_by_role\: ''accounting_officer''\|''supervisor_manager''\|null, remarks\: string\|null, returned_at\: string\|null\}, Closure\(App\\Models\\Voucher\)\: array\{id\: int\<0, max\>, voucher_number\: string, payee_name\: string\|null, returned_by\: string\|null, returned_by_role\: ''accounting_officer''\|''supervisor_manager''\|null, remarks\: string\|null, returned_at\: string\|null\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Domain/Vouchers/Queries/ClerkDashboardSummary.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>created_at" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Domain/Vouchers/Queries/ClerkDashboardSummary.php
+
+		-
+			message: '#^Method App\\Domain\\Vouchers\\Queries\\ClerkVouchers\:\:find\(\) should return App\\Models\\Voucher but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Vouchers/Queries/ClerkVouchers.php
+
+		-
+			message: '#^Method App\\Domain\\Vouchers\\Support\\DraftExpiry\:\:expiresAt\(\) should return Illuminate\\Support\\Carbon\|null but returns Carbon\\Carbon\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Domain/Vouchers/Support/DraftExpiry.php
+
+		-
+			message: '#^Offset ''bank''\|''cash''\|''cheque'' on array\{cash\: ''Cash payment slip'', bank\: ''Bank transfer advice'', cheque\: ''Cheque payment slip''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Domain/Vouchers/Support/PaymentSlipPdf.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Admin/UserController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/V1/Admin/UserController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Voucher\:\:\$clerk_first\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Voucher\:\:\$clerk_last\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Voucher\:\:\$department_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\V1\\Approvals\\OfficerReviewController\:\:find\(\) should return App\\Models\\Voucher but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: int\<0, max\>, voucher_number\: string, payee_name\: string\|null, amount\: numeric\-string, category\: string\|null, department\: mixed, clerk\: string\|null, submitted_at\: string\|null, score\: ''''\|''\-INF''\|''INF''\|''NAN''\|\(numeric\-string&uppercase\-string\), reason\: string\|null, source\: string\|null, tags\: array\}, Closure\(App\\Models\\Voucher\)\: array\{id\: int\<0, max\>, voucher_number\: string, payee_name\: string\|null, amount\: numeric\-string, category\: string\|null, department\: mixed, clerk\: string\|null, submitted_at\: string\|null, score\: ''''\|''\-INF''\|''INF''\|''NAN''\|\(numeric\-string&uppercase\-string\), reason\: string\|null, source\: string\|null, tags\: array\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Parameter \#1 \$waitingSince of method App\\Domain\\Approvals\\Support\\ApprovalRoute\:\:slaState\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/OfficerReviewController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: non\-empty\-array, Closure\(App\\Models\\Voucher\)\: non\-empty\-array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/Approvals/SupervisorReviewController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$approved_ytd\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$default_payment_method\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$last_used_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vouchers_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Parameter \#1 \$payee of method App\\Domain\\Catalog\\Payees\\SavePayee\:\:setActive\(\) expects App\\Models\\Payee, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Parameter \#1 \$payee of method App\\Domain\\Catalog\\Payees\\SavePayee\:\:update\(\) expects App\\Models\\Payee, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/V1/Payees/PayeeController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Http/Controllers/Api/V1/Reports/ReportController.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: mixed$#'
+			identifier: match.unhandled
+			count: 2
+			path: app/Http/Controllers/Api/V1/SuperAdmin/AdminController.php
+
+		-
+			message: '#^Parameter \#1 \$accounts of method App\\Domain\\Identity\\Support\\AdminExport\:\:table\(\) expects Illuminate\\Support\\Collection\<int, App\\Models\\User\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/AdminController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\|string\)\: array\{id\: int\<0, max\>, name\: string, type\: ''corporate''\|''government''\|''ngo''\|''other''\|''school'', address\: string\|null, users_count\: int\<0, max\>\}, Closure\(App\\Models\\Company\)\: array\{id\: int\<0, max\>, name\: string, type\: ''corporate''\|''government''\|''ngo''\|''other''\|''school'', address\: string\|null, users_count\: int\<0, max\>\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/AdminController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Department\:\:\$users_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/CompanyController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\),Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\|string\)\: array\{id\: int\<0, max\>, name\: string, code\: string, is_active\: bool\|null, users_count\: int, head\: string\|null\}, Closure\(App\\Models\\Department\)\: array\{id\: int\<0, max\>, name\: string, code\: string, is_active\: bool\|null, users_count\: int, head\: string\|null\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/CompanyController.php
+
+		-
+			message: '#^Parameter \#1 \$companies of method App\\Domain\\Tenancy\\Support\\CompanyExport\:\:table\(\) expects Illuminate\\Support\\Collection\<int, App\\Models\\Company\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/CompanyController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SecurityAlert\:\:\$all_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/SecurityAlertController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SecurityAlert\:\:\$open_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/SecurityAlertController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SecurityAlert\:\:\$recent_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/V1/SuperAdmin/SecurityAlertController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\V1\\Vouchers\\ChequeController\:\:mine\(\) should return App\\Models\\Cheque but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/V1/Vouchers/ChequeController.php
+
+		-
+			message: '#^Property App\\Http\\Middleware\\EnforceIdleTimeout\:\:\$settings is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Http/Middleware/EnforceIdleTimeout.php
+
+		-
+			message: '#^Result of \|\| is always true\.$#'
+			identifier: booleanOr.alwaysTrue
+			count: 2
+			path: app/Http/Middleware/EnforceIdleTimeout.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between ''accounting_clerk''\|''accounting_officer''\|''admin''\|''supervisor_manager'' and ''super_admin'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Http/Middleware/EnforceIdleTimeout.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Http/Middleware/EnforceIdleTimeout.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>company_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Requests/Admin/ListCompanyAuditLogsRequest.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\User\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Requests/Support/SendSupportMessageRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\AdminSearchDepartmentResource\:\:\$users_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/AdminSearchDepartmentResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$company_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CatalogItemResource\:\:\$updated_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CatalogItemResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CompanyAccessRowResource\:\:\$access_by_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CompanyAccessRowResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CompanyAccessRowResource\:\:\$access_changed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CompanyAccessRowResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\CompanyAccessRowResource\:\:\$access_kind\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/CompanyAccessRowResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Admin\\DepartmentResource\:\:\$people_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Admin/DepartmentResource.php
+
+		-
+			message: '#^Parameter \#1 \$rows of method App\\Domain\\Audit\\AuditDescriber\:\:describeMany\(\) expects Illuminate\\Support\\Collection\<int, object\>, Illuminate\\Support\\Collection\<int, stdClass\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/AdminAccountDetailResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$clerk_first\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$clerk_last\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$department_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$level1_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$level1_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$level1_remarks\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Approvals\\QueueVoucherResource\:\:\$was_returned\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Parameter \#1 \$waitingSince of method App\\Domain\\Approvals\\Support\\ApprovalRoute\:\:slaState\(\) expects Illuminate\\Support\\Carbon\|null, Carbon\\Carbon\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/Approvals/QueueVoucherResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\CompanyCardResource\:\:\$last_activity_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/CompanyCardResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\CompanyCardResource\:\:\$suspended_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/CompanyCardResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\CompanyCardResource\:\:\$suspended_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/CompanyCardResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\CompanyCardResource\:\:\$suspension_reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/CompanyCardResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\Payees\\PayeeResource\:\:\$last_used_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/Payees/PayeeResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UnassignedAdminResource\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UnassignedAdminResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UnassignedAdminResource\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UnassignedAdminResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UnassignedAdminResource\:\:\$full_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UnassignedAdminResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Http\\Resources\\UnassignedAdminResource\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Resources/UnassignedAdminResource.php
+
+		-
+			message: '#^Call to an undefined method App\\Http\\Resources\\UnassignedAdminResource\:\:accountStatus\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Resources/UnassignedAdminResource.php
+
+		-
+			message: '#^Offset ''cancelled''\|''cleared''\|''issued''\|''released''\|''stale'' on array\{issued\: ''Issued'', released\: ''Released'', cleared\: ''Cleared'', stale\: ''Stale'', cancelled\: ''Cancelled''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Resources/Vouchers/ChequeResource.php
+
+		-
+			message: '#^Parameter \#1 \$chequeDate of static method App\\Domain\\Vouchers\\Cheques\\ChequeRules\:\:staleOn\(\) expects Illuminate\\Support\\Carbon, Carbon\\Carbon given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Resources/Vouchers/ChequeResource.php
+
+		-
+			message: '#^Called ''slice'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Jobs/RunDatabaseBackup.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Jobs/WriteReportSummary.php
+
+		-
+			message: '#^Offset ''bank''\|''cash''\|''cheque'' on array\{cash\: ''Cash payment slip'', bank\: ''Bank transfer advice'', cheque\: ''Cheque payment slip''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Mail/PaymentApprovedMail.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Company\:\:\$suspended_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Company.php

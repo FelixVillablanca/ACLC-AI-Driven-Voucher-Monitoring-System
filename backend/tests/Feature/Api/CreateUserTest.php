@@ -124,18 +124,22 @@ class CreateUserTest extends TestCase
             ->assertJsonPath('data.role', 'accounting_clerk');
     }
 
-    public function test_a_department_is_optional_but_must_belong_to_the_primary_company(): void
+    public function test_an_officer_may_start_in_a_department_of_the_primary_company(): void
     {
         $apexFinance = Department::factory()->for($this->apex)->create(['name' => 'Finance', 'code' => 'FIN']);
         $northDept = Department::factory()->for($this->north)->create();
 
-        $this->create(['department_id' => $northDept->id])
+        $this->create(['department_id' => $northDept->id, 'role' => 'accounting_officer'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['department_id']);
-
+        // only officers are in departments (2026-11-29)
         $this->create(['department_id' => $apexFinance->id])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.department_id.0', 'Only Accounting Officers can be in a department.');
+
+        $this->create(['department_id' => $apexFinance->id, 'role' => 'accounting_officer'])
             ->assertCreated()
-            ->assertJsonPath('data.department.name', 'Finance');
+            ->assertJsonPath('data.departments.0.name', 'Finance');
     }
 
     public function test_weak_passwords_are_refused(): void
@@ -217,8 +221,8 @@ class CreateUserTest extends TestCase
     {
         $ops = Department::factory()->for($this->north)->create(['code' => 'OPS']);
 
-        $this->create(['department_id' => $ops->id])->assertUnprocessable()
-            ->assertJsonPath('errors.department_id.0', 'Choose a department of your company.');
+        $this->create(['department_id' => $ops->id, 'role' => 'accounting_officer'])->assertUnprocessable()
+            ->assertJsonPath('errors.department_id.0', 'Choose an active department of your company.');
     }
 
     public function test_no_user_is_created_when_the_admins_company_is_missing_or_suspended(): void

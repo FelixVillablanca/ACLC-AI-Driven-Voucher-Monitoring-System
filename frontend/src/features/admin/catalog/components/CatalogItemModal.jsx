@@ -11,23 +11,23 @@ import { cn } from '@/lib/utils'
 import { createCatalogItem, updateCatalogItem } from '../api'
 import { announceCatalogChanged, suggestCode } from '../utils'
 
-const schemaFor = (details) =>
+const schemaFor = (kind) =>
   z.object({
     name: z
       .string()
       .trim()
       .min(2, 'Use at least 2 characters.')
-      .max(details ? 100 : 150, 'That name is too long.'),
-    ...(details
+      .max(kind.details ? 100 : 150, 'That name is too long.'),
+    ...(kind.code
       ? {
           code: z
             .string()
             .trim()
             .max(20, 'The code can be at most 20 characters.')
             .regex(/^([A-Za-z0-9]+(-[A-Za-z0-9]+)*)?$/, 'Use letters and numbers, with - between parts (e.g. OFF or IT-EQ).'),
-          description: z.string().trim().max(500, 'Use at most 500 characters.'),
         }
       : {}),
+    ...(kind.details ? { description: z.string().trim().max(500, 'Use at most 500 characters.') } : {}),
   })
 
 /**
@@ -47,20 +47,24 @@ export default function CatalogItemModal({ kind, item, onClose }) {
     setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
-    resolver: zodResolver(schemaFor(kind.details)),
-    defaultValues: { name: item?.name ?? '', ...(kind.details ? { code: item?.code ?? '', description: item?.description ?? '' } : {}) },
+    resolver: zodResolver(schemaFor(kind)),
+    defaultValues: {
+      name: item?.name ?? '',
+      ...(kind.code ? { code: item?.code ?? '' } : {}),
+      ...(kind.details ? { description: item?.description ?? '' } : {}),
+    },
   })
 
   const name = useWatch({ control, name: 'name' })
   useEffect(() => {
-    if (kind.details && !codeTouched) setValue('code', suggestCode(name))
-  }, [kind.details, name, codeTouched, setValue])
+    if (kind.code && !codeTouched) setValue('code', suggestCode(name))
+  }, [kind.code, name, codeTouched, setValue])
 
   const submit = async (values) => {
     setFormError(null)
-    const body = kind.details
-      ? { name: values.name, code: values.code ? values.code.toUpperCase() : null, description: values.description || null }
-      : { name: values.name }
+    const body = { name: values.name }
+    if (kind.code) body.code = values.code ? values.code.toUpperCase() : null
+    if (kind.details) body.description = values.description || null
     try {
       if (editing) {
         const { changed } = await updateCatalogItem(kind.key, item.id, body, item.updated_at)
@@ -90,23 +94,23 @@ export default function CatalogItemModal({ kind, item, onClose }) {
     disabled: isSubmitting,
     autoComplete: 'off',
   })
-  const codeField = kind.details ? register('code') : null
+  const codeField = kind.code ? register('code') : null
 
   return (
     <ModalShell
       title={editing ? `Edit ${kind.one}` : `Add ${kind.one}`}
       subtitle={editing ? item.name : kind.intro}
-      width={kind.details ? 600 : 480}
+      width={kind.code ? 600 : 480}
       onClose={onClose}
       keepOpenOnBackdrop={isDirty}
     >
       <form onSubmit={handleSubmit(submit)} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-          <div className={cn('grid grid-cols-1 gap-3.5', kind.details && 'sm:grid-cols-[1fr_150px]')}>
+          <div className={cn('grid grid-cols-1 gap-3.5', kind.code && 'sm:grid-cols-[1fr_150px]')}>
             <FieldShell id="cat-name" label="Name" required error={errors.name?.message}>
               <input {...fieldProps('name')} {...register('name')} autoFocus placeholder={kind.example} />
             </FieldShell>
-            {kind.details && (
+            {kind.code && (
               <FieldShell
                 id="cat-code"
                 label="Code"
@@ -123,7 +127,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
                   }}
                   maxLength={20}
                   spellCheck={false}
-                  placeholder="OFF"
+                  placeholder={kind.codeExample ?? 'OFF'}
                   className={cn(inputClass, 'font-mono uppercase')}
                 />
               </FieldShell>
@@ -150,7 +154,8 @@ export default function CatalogItemModal({ kind, item, onClose }) {
 
           {editing && item.vouchers_count > 0 && (
             <p className="text-caption rounded-[10px] bg-muted px-3.5 py-2.5">
-              Used by {item.vouchers_count} {item.vouchers_count === 1 ? 'voucher' : 'vouchers'}. They will show the new name.
+              Used by {item.vouchers_count} {item.vouchers_count === 1 ? 'voucher' : 'vouchers'}.{' '}
+              {kind.keepsName ? 'They keep the name they were saved with; new ones use the new name.' : 'They will show the new name.'}
             </p>
           )}
 

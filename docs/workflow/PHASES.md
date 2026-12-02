@@ -62,7 +62,7 @@ Phase 8  Deployment ─ put it on the internet (Docker, CI/CD, HTTPS, cloud back
 | 1 | Auth, tenancy & audit | 🟡 In progress: sign-in done; company scoping, policies, audit observer, company switcher left |
 | 2 | Admin & Super Admin module | 🟡 In progress: dashboards + several Super Admin tools done; most admin CRUD screens left |
 | 3 | Voucher core | 🟡 In progress: clerk vouchers + Drafts + Returned to me + Payees + Help & guides done; attachments, idempotency keys, PDF left |
-| 4 | Approvals & budgets | 🟡 In progress: Officer step 1 + budgets done; Supervisor Level 2 approval + budget sign-off done (2026-11-27) |
+| 4 | Approvals & budgets | 🟡 In progress: Officer step 1 + budgets done; Supervisor Level 2 approval + budget sign-off done (2026-11-27); departments = officer teams, bank list, head-only budgets, Supervisor cheque numbers (2026-11-29) |
 | 5 | AI service | ⬜ Not started (some groundwork ready: queue worker, failed-jobs catalog, ML health check) |
 | 6 | Reports & dashboards | ⬜ Not started |
 | 7 | Hardening | ⬜ Not started (tests are already written inside every phase) |
@@ -266,6 +266,53 @@ scheduler (§3.7), row locking for "only one at a time" rules (§3.4).
 **Goal:** officers and supervisors review vouchers, and budgets are spent safely.
 **Status:** 🟡 In progress (Accounting Officer step 1 done 2026-11-26; budgets, forecasts, reports and Help & guides 2026-11-27: **every Accounting Officer page is built**; **Supervisor Level 2 approval, dashboard, Flagged, Decision history, Budgets + budget sign-off, Forecasts, Audit trail, Financial reports + sign-off, Help & guides done 2026-11-27**: every Supervisor page is built).
 
+> **Done 2026-11-29: Banks, head-only budgets, Supervisor cheque numbers** (user decisions 2026-11-29, code-first, 5 steps).
+> Migration `2026_11_29_000004_create_company_banks` (**testing DB only**): table `company_banks` + notification type
+> `cheque_issued`.
+> 1. **Bank list (Admin):** Configuration → Categories → **Banks** tab (add / edit / delete; name + optional code, unique
+>    per company, letter case ignored). Delete is always allowed: vouchers, payees and cheques copy the bank NAME. Admin
+>    dashboard reminder "No banks set up yet".
+> 2. **Bank dropdowns:** voucher Bank transfer, saved payee and cheque pick from the list (`BankSelect`); the server
+>    refuses anything else (`CompanyBankName`), except an old record keeping the bank it already has ("(not in the list)").
+>    Picking a saved payee fills its bank only if it's still listed. `GET /banks` for the 3 operational roles.
+> 3. **Head-only budgets:** only the department head proposes a budget / change / alert % and updates or cancels a
+>    waiting proposal (403 `HEAD_ONLY`, `NO_DEPARTMENT_HEAD`); other members see budgets, monthly spending and proposals
+>    read-only, with a note naming the head; forecast "Adjust budget" / "Apply top-up" for the head only. A new head can
+>    take over the old head's waiting proposal.
+> 4. **Supervisor cheque numbers:** approved cheque vouchers wait in the Supervisor's **Cheques to issue** (oldest first,
+>    menu count, dashboard row); the Supervisor enters number + date + bank, the cheque is Issued and the clerk gets a
+>    bell notice ("Cheque 0001231 is ready for …"). The clerk no longer records cheques; they release / clear / cancel.
+>    A cancelled or stale cheque puts the voucher back ("Replaces cheque …") and notifies the Supervisors. Stale
+>    reminders go to the voucher's clerk.
+> 5. Guides (clerk, officer, supervisor), Admin head dialogs, texts. Tests `CompanyBanksTest`, `ChequeRegisterTest`
+>    (rewritten for the Supervisor), `BudgetsTest` (head rules), `AdminCatalogTest`; 462 tests pass.
+
+> **Done 2026-11-29: Departments are officer teams** (user decisions 2026-11-29, code-first, 6 steps). Migration
+> `2026_11_29_000003_create_department_members` (**testing DB only**): table `department_members` (officers only; one officer
+> may be in several departments; today's officers keep their old department), heads who weren't officer members cleared,
+> `budget_change_requests.kind` (allocate | change) + `department_id` + `fiscal_year` (allocation now nullable),
+> `audit_logs.department_id` (filled by `AuditTrail::departmentOf`, not in the fingerprint; old rows back-filled).
+> Rules in `Domain/Tenancy/Support/DepartmentTeam` (`scopeVouchers`, `recipientIds`, `isMember`, `withoutOfficers`).
+> 1. **Members:** Admin Departments page adds officers only (`ManageDepartmentPeople::eligibleQuery`: the company's officers
+>    or officers of another company with accepted access); the head is a member; clerks / supervisors have no department
+>    (`User::departments()`, the old `department()` relation removed; `users.department_id` kept but unused); a role change
+>    or removed access takes an officer off the teams; Create user offers a department to officers only.
+> 2. **Routing:** a voucher goes only to its department's officers (queue, Flagged, notices, budget alerts; anyone else 404);
+>    Submit is refused (422 `department_id`) while the department has no active officer; form-options `has_officers`; Admin
+>    dashboard reminder `departments_without_officers` + Departments view `no_officers`. Supervisor step 2 unchanged.
+>    Vouchers with no department (old ones) stay visible to every officer.
+> 3. **Budgets:** every new budget and every change is a proposal (202) that only a Supervisor's approval applies; members
+>    propose / update / cancel; one waiting proposal per department + year; the ₱250,000 `budget.change_signoff_above`
+>    setting is **removed** (`/approval-rules.every_budget_to_supervisor`). Officers' Budgets pages show their departments.
+> 4. **Officer pages limited to their departments:** dashboard, forecasts (`ForecastBoard::onlyDepartments`, no company
+>    line), reports (`ReportDirectory` + one of their departments required; company-wide reports hidden from officers).
+> 5. **Department activity** (`/officer/activity`): each department's audit log for its officers
+>    (`DepartmentActivityController`, `ListDepartmentActivityRequest`, the Supervisor's `AuditTrailView` reused).
+>    Plus **Supervisor "Generate company report"** (`POST /supervisor/reports`, monthly / quarterly, company-wide); a report
+>    you made is signed off by another Supervisor (403 `SELF_SIGNOFF`).
+> Tests `DepartmentPeopleTest`, `DepartmentRoutingTest`, `DepartmentActivityTest`, rewritten `BudgetsTest` / `ReportsTest`,
+> `TestCase::onTeam()`; 454 tests pass. Guides updated (clerk, officer, supervisor).
+
 > **Phase 7 started 2026-11-28 (security, step 1 of the readiness checklist doc):** security headers on every answer
 > (`SetSecurityHeaders`), library updates (`composer audit` clean, npm runtime clean, `xlsx` removed), idempotency keys
 > (migration `2026_11_28_000001`, **testing DB only**; `EnsureIdempotency` + apiClient key reuse), production session
@@ -377,7 +424,50 @@ scheduler (§3.7), row locking for "only one at a time" rules (§3.4).
 ## Phase 5: AI service
 
 **Goal:** AI that ADVISES (never blocks): category suggestions, anomaly checks, forecasts, report summaries.
-**Status:** 🟡 Started ahead of the ML service: rule-based automatic check, linear-trend forecasts and **OpenAI report summaries** (all 2026-11-27).
+**Status:** ✅ Done 2026-11-30 (ML service, Automatic Classification, Isolation Forest anomaly model, Linear Regression forecasts, Super Admin AI panel; OpenAI report summaries 2026-11-27). All three AI features run on the ML service, and the Super Admin sees and retrains them.
+
+> **Done 2026-11-30: Super Admin AI extras** (Framer `BfnusLHkd`): Global settings "AI models" card (ML service, models
+> trained, flagged last 30 days, checks waiting, per-company model status, **Retrain now** → queued `TrainAiModels`) and
+> "Tested on the last 30 days: would flag N of M" under Anomaly sensitivity (exact, from the stored scores). API
+> `GET /superadmin/ai`, `POST /superadmin/ai/retrain`. Not built: the frame's extra settings (what counts as unusual,
+> skip below an amount, retry interval, retrain schedule). Tests `SuperAdminAiTest`.
+
+> **Done 2026-11-30: Utilization Forecasting in the ML service.** Linear Regression with scikit-learn
+> (`ml-service/app/forecast.py`, stateless `POST /forecast`), same formulas and 80% range as `LinearTrend`, which stays
+> as the fallback when the service is off (`method` `model` vs `linear_trend` on every `ai_forecasts` row). One call per
+> company, made before the write transaction. Pages say "AI forecasts" / "AI forecast (Linear Regression)" only for
+> `model` rows. Tests `ForecastsTest`, `ml-service/tests/test_forecast.py`.
+
+> **Done 2026-11-30: AI Anomaly Detection (Isolation Forest).** Unsupervised: each company's model learns what its
+> normal vouchers look like from 8 numbers per voucher, each worked out only from EARLIER vouchers
+> (`Domain/AI/Anomaly/AnomalyFeatures`: log amount; amount vs the median for its category, its department + category and
+> its payee over 365 days; how often the payee was paid; share of the payee's vouchers in this category; line items;
+> same payee within 10% in 45 days). Python `ml-service/app/anomaly.py` (200 trees; answer = percentile vs the training
+> vouchers + "drivers" = features furthest from typical in the suspicious direction). `TrainAnomalyModel` needs 30+ past
+> vouchers. `AnomalyCheck` = rules + model: model signal weight = clamp(5.6 × (p − 0.856), 0, 0.85), so the model alone
+> flags about the most unusual 1% / 3% / 6% (relaxed / balanced / strict); the rules' amount and new-payee signals count 0
+> while the model is active (shown with "Shown only"); duplicates, category mismatch and budget stay rules. Source
+> 'model' / 'rules' on every check. Service down → the job retries, the last try uses the rules. Nightly `ai:train`
+> trains both models. Tests `AnomalyModelTest`, `ml-service/tests/test_anomaly.py`.
+
+> **Done 2026-11-30: the Python ML service + Automatic Classification** (user said "go"; first real machine learning).
+> Folder `ml-service/` (FastAPI + scikit-learn 1.9, Python 3.13 venv `.venv`, pinned `requirements.txt`, README); `dev.ps1`
+> starts it as a 5th process `[ml]` on 127.0.0.1:8001 when the venv exists and passes it `ML_SERVICE_TOKEN` (shared secret,
+> header `X-ML-Token`; `.env` / `.env.testing` have one, `.env.example` empty). The service never reads the DB; models are
+> joblib files per company in `ml-service/models/` (git-ignored). **Model:** TF-IDF (words + word pairs) + Multinomial Naive
+> Bayes per company; accuracy = 5-fold cross-validation; needs 20+ vouchers in 2+ categories with 5+ each. Laravel:
+> `Domain/AI/Ml/MlClient` (+ `MlServiceException` reasons not_configured / unavailable / not_trained / not_enough_data),
+> `Domain/AI/Classification/` `VoucherText` (payee + description + purpose + line items, never amounts; same for training and
+> asking), `CategoryTrainingSet` (the company's pending / under_review / approved vouchers with an active category),
+> `TrainCategoryModel` (status in the cache, audit `ai_model_trained` by System), `SuggestCategory` (statuses suggested /
+> low_confidence / no_match / not_trained / unavailable / not_configured; the Super Admin's `ai.category_min_confidence` is
+> **IN USE**). `php artisan ai:train [--company=] [--only=]` nightly 02:30. API `POST /vouchers/suggest-category` (clerk +
+> company, 30/min, always 200). Job `ClassifyVoucher` after Submit (3 tries, in `FailedJobs::CATALOG` with service `ml`) stores
+> `ai_category_suggestion` (category name) + `ai_category_confidence` (%); `VoucherResource.ai_category {name, confidence,
+> matches}`. No migration (the columns existed). Frontend: `CategorySuggestion` under Category on the voucher form ("AI suggests
+> X · 87% sure · Use it"), `AiCategoryNote` on the officer review + Supervisor final review ("AI agrees · 92%" / amber "AI would
+> say …"); `apiClient` POST option `idempotent: false` for read-only POSTs. Tests `CategorySuggestionTest` (10, ML faked) +
+> `ml-service/tests` (6). Full suite 472 passing.
 
 > **Done 2026-11-27: Forecasts** (Framer `GWmqqOmd7` overview, `sjtX1kKqt` department). User decisions: forecasts come from a
 > **linear trend worked out in Laravel** for now (`Domain/AI/Forecasting/LinearTrend` = ordinary least squares + an 80%
@@ -411,7 +501,7 @@ scheduler (§3.7), row locking for "only one at a time" rules (§3.4).
 Super Admin dashboard, the failed-jobs window. **Add every new AI job to the CATALOG in
 `backend/app/Domain/Platform/FailedJobs.php`** so it gets a friendly name and the ML status box.
 
-**Needs:** a Python 3.12 virtual environment (decision 8).
+**Needs:** ~~a Python virtual environment (decision 8)~~ done 2026-11-30 (Python 3.13, `ml-service/.venv`).
 
 **Concepts:** service boundaries, training vs inference (§6.1), model versioning, graceful degradation (§6.3).
 
@@ -439,7 +529,11 @@ Built for it (foundation from Phases 1 and 3): the `ResolveCompany` middleware (
 ## Phase 7: Hardening
 
 **Goal:** make it trustworthy before real users: tested, secure and fast.
-**Status:** ⬜ Not started (tests are already written inside every phase as we go).
+**Status:** 🟡 In progress. Step 1 security done 2026-11-28; Step 2 performance done 2026-11-30 (indexes, 30 s live-count cache, N+1 guard test, faster IP search in the audit log, export caps); **every API route (235) is called by a test**; dependency audits clean. Added 2026-11-30: static analysis (Larastan, level 5 with a baseline of 202 old blind spots), frontend tests (Vitest, 31 tests) and API documentation (Scramble at `/docs/api`, local only). Left: end-to-end tests (Playwright), a load test (k6), an audit full-text index.
+
+> **How to re-check:** `php artisan test --filter=ListQueryCountTest` (N+1 guard; add new list pages to its PAGES),
+> `ROUTE_LOG=<file> php artisan test` (which routes the tests reach), `composer audit`, `npm audit` (frontend),
+> `vendor/bin/phpstan analyse --memory-limit=1G` (backend), `npm test` (frontend).
 
 **Planned**
 - Full test coverage of every endpoint (the 6-case rule) + end-to-end tests of the main paths.
@@ -489,7 +583,7 @@ The full list of designed frames and their node ids is the "Designed frames" tab
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 2 | **Voucher flow**: officer can final-approve normal vouchers; AI-flagged / high-value go to a supervisor. "High-value" starts at ₱50,000.00 (a Global setting). **Decided 2026-11-22:** "returned" is its own status (`vouchers.status = returned`, not back to draft); `pending` = with the Accounting Officer (step 1), `under_review` = with the Supervisor (step 2). | Partly decided; confirm the rest before Phase 3 |
+| 2 | **Voucher flow**: officer can final-approve normal vouchers; AI-flagged / high-value go to a supervisor. "High-value" starts at ₱50,000.00 (a Global setting). **Decided 2026-11-22:** "returned" is its own status (`vouchers.status = returned`, not back to draft); `pending` = with the Accounting Officer (step 1), `under_review` = with the Supervisor (step 2). | Partly decided; confirm the rest before Phase 3 **Changed 2026-11-29:** departments are officer teams: a voucher goes only to its department's officers, then every voucher to a Supervisor. |
 | 3 | **One source for roles**: the `users.role` column vs the `spatie/laravel-permission` package (both exist) | Keep `users.role`; remove Spatie later if unused |
 | 4 | **Schema additions** per phase: `vouchers.version`, voucher-number sequence, `idempotency_keys`, indexes | Approve per phase |
 | 5 | **Backend libraries**: scramble (API docs), larastan, Redis client, sentry-laravel, S3/R2 storage driver | Approve per phase |

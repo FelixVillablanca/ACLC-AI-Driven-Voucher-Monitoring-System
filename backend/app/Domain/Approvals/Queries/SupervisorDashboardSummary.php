@@ -4,6 +4,7 @@ namespace App\Domain\Approvals\Queries;
 
 use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Budgets\Support\FiscalYear;
+use App\Domain\Vouchers\Cheques\ChequesToIssue;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\BudgetAllocation;
 use App\Models\BudgetChangeRequest;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  *   budget     this fiscal year's budgets added up: used of total (null when no budget is set)
  *   top        the first 4 of the Level 2 queue (flagged first, then oldest)
  *   pipeline   drafts (clerks) → Level 1 (pending) → Level 2 (under_review) → approved this month
- *   signoffs   budget changes (+ ₱ in top-ups) and financial reports waiting for a Supervisor's sign-off
+ *   signoffs   budget changes (+ ₱ in top-ups), financial reports and cheques to issue, waiting for a Supervisor
  *   alert      the department whose budget would go highest if everything waiting at Level 2 for it were approved,
  *              when that passes its alert % (null otherwise)
  */
@@ -96,14 +97,17 @@ class SupervisorDashboardSummary
     public function signoffs(): array
     {
         $changes = BudgetChangeRequest::query()->where('company_id', $this->company->id)->where('status', 'pending');
+        // a new-budget proposal has no current budget: all of it is new money (2026-11-29)
         $up = (string) (clone $changes)->get(['current_budget', 'requested_budget'])
-            ->reduce(fn ($c, $r) => bccomp((string) $r->requested_budget, (string) $r->current_budget, 2) > 0
-                ? bcadd($c, bcsub((string) $r->requested_budget, (string) $r->current_budget, 2), 2) : $c, '0.00');
+            ->reduce(fn ($c, $r) => bccomp((string) $r->requested_budget, (string) ($r->current_budget ?? '0'), 2) > 0
+                ? bcadd($c, bcsub((string) $r->requested_budget, (string) ($r->current_budget ?? '0'), 2), 2) : $c, '0.00');
 
         return [
             'budget_changes' => (clone $changes)->count(),
             'budget_top_ups' => $up,
             'reports' => FinancialReport::query()->where('company_id', $this->company->id)->where('signoff_status', 'pending')->count(),
+            // approved cheque vouchers waiting for the Supervisor to enter the cheque number (2026-11-29)
+            'cheques' => (new ChequesToIssue($this->company))->count(),
         ];
     }
 

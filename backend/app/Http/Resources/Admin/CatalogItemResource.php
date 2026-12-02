@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * One item of a Categories-page list (a category, voucher type or payee type).
+ * One item of a Categories-page list (a category, voucher type, payee type or bank).
  *   built_in = a category every company sees (company_id NULL): read-only for Admins
  *   vouchers_count = how many vouchers use it (a used item can't be deleted)
  */
@@ -16,11 +16,12 @@ class CatalogItemResource extends JsonResource
     public function toArray(Request $request): array
     {
         $isCategory = array_key_exists('is_active', $this->resource->getAttributes());
+        $hasCode = array_key_exists('code', $this->resource->getAttributes()); // categories + banks
 
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'code' => $this->when($isCategory, fn () => $this->code),
+            'code' => $this->when($hasCode, fn () => $this->code),
             'description' => $this->when($isCategory, fn () => $this->description),
             'is_active' => $isCategory ? (bool) $this->is_active : true,
             'built_in' => $this->company_id === null,

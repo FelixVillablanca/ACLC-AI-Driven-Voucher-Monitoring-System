@@ -3,18 +3,20 @@
 namespace App\Http\Requests\Vouchers;
 
 use App\Domain\Vouchers\Cheques\ChequeRules;
+use App\Rules\CompanyBankName;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 
 /**
- * POST /api/v1/vouchers/{voucher}/cheques  { cheque_number, cheque_date, bank_name }  (cheque register, 2026-11-29)
+ * POST /api/v1/supervisor/vouchers/{voucher}/cheque  { cheque_number, cheque_date, bank_name }  (the Supervisor enters
+ * the cheque number since 2026-11-29; cheque register)
  * A post-dated cheque is fine (up to 180 days ahead); a date already 180 days old would be stale at once.
  */
 class RecordChequeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // role:accounting_clerk + company; only the clerk's own vouchers are found
+        return true; // role:supervisor_manager + company; only the company's vouchers are found
     }
 
     protected function prepareForValidation(): void
@@ -35,7 +37,8 @@ class RecordChequeRequest extends FormRequest
         return [
             'cheque_number' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/'],
             'cheque_date' => ['required', 'date_format:Y-m-d', "after_or_equal:{$earliest}", "before_or_equal:{$latest}"],
-            'bank_name' => ['required', 'string', 'min:2', 'max:150'],
+            // the bank the cheque is drawn on, from the company's bank list (2026-11-29)
+            'bank_name' => ['required', 'string', 'min:2', 'max:150', new CompanyBankName((int) $this->attributes->get('company')?->id)],
         ];
     }
 
@@ -50,8 +53,8 @@ class RecordChequeRequest extends FormRequest
             'cheque_date.date_format' => 'Choose the date written on the cheque.',
             'cheque_date.after_or_equal' => 'A cheque this old is already stale. Write a new cheque with a recent date.',
             'cheque_date.before_or_equal' => 'A post-dated cheque can be at most '.ChequeRules::MAX_DAYS_AHEAD.' days ahead.',
-            'bank_name.required' => 'Type the bank the cheque is drawn on.',
-            'bank_name.min' => 'Type the bank the cheque is drawn on.',
+            'bank_name.required' => 'Choose the bank the cheque is drawn on.',
+            'bank_name.min' => 'Choose the bank the cheque is drawn on.',
             'bank_name.max' => 'Keep the bank name under 150 characters.',
         ];
     }

@@ -10,9 +10,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * The daily stale-cheque job (`php artisan cheques:mark-stale`, 01:45; user decision 2026-11-29).
  *   1. Reminder: an outstanding cheque (issued / released) that goes stale within 30 days → one bell notice to the
- *      clerk who recorded it (once per cheque, stale_warned_at).
+ *      clerk who made the voucher (once per cheque, stale_warned_at).
  *   2. Stale: an outstanding cheque 180 days or more after its date → status stale (re-checked under a row lock),
- *      audit `cheque_stale` by the System, one bell notice. A replacement cheque can then be recorded.
+ *      audit `cheque_stale` by the System, a bell notice to the clerk; the voucher is back on the Supervisors'
+ *      "Cheques to issue" (they're told) for a replacement cheque (2026-11-29).
  * Safe to run by hand any time: it never does the same step twice.
  */
 class MarkStaleCheques
@@ -38,9 +39,10 @@ class MarkStaleCheques
                     $c->forceFill(['status' => 'stale', 'stale_at' => now()])->save();
                     $this->cheques->auditStale($c, $was);
                     $this->notify($c, 'Cheque '.$c->cheque_number.' is now stale', sprintf(
-                        'Cheque %s to %s (%s) wasn’t cleared within %d days of its date, so it was marked stale. The bank won’t pay it any more: record a replacement cheque on the voucher if the payee still needs to be paid.',
+                        'Cheque %s to %s (%s) wasn’t cleared within %d days of its date, so it was marked stale. The bank won’t pay it any more: a Supervisor will write a replacement cheque, and you’ll be told its number.',
                         $c->cheque_number, $c->payee_name, $c->bank_name, ChequeRules::STALE_DAYS,
                     ));
+                    $this->cheques->tellSupervisorsToReissue($c, 'went stale ('.ChequeRules::STALE_DAYS.' days after its date)');
                     $marked++;
                 });
             });
@@ -61,10 +63,11 @@ class MarkStaleCheques
         return ['reminded' => $reminded, 'marked' => $marked];
     }
 
+    /** To the clerk who made the voucher (since 2026-11-29 a Supervisor records the cheque, so not created_by). */
     private function notify(Cheque $c, string $title, string $message): void
     {
         Notification::create([
-            'recipient_id' => $c->created_by, 'type' => 'cheque_stale', 'title' => $title, 'message' => $message, 'voucher_id' => $c->voucher_id,
+            'recipient_id' => (int) DB::table('vouchers')->where('id', $c->voucher_id)->value('created_by'), 'type' => 'cheque_stale', 'title' => $title, 'message' => $message, 'voucher_id' => $c->voucher_id,
         ]);
     }
 }

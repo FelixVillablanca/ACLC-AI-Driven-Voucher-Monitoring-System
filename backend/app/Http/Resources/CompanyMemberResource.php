@@ -23,7 +23,7 @@ class CompanyMemberResource extends JsonResource
             'role' => $this->role,
             'status' => $this->accountStatus(),
             'two_factor' => $this->twoFactorStatus() === 'on',
-            'department' => $this->department?->name,
+            'department' => $this->departmentNames(), // officers' teams, e.g. "IT, Finance"
             // home = this is their own company; access = they were given access to it
             // (the company is the one in the address: /companies/{company}/users)
             'membership' => (int) $this->company_id === (int) $request->route('company')?->id ? 'home' : 'access',

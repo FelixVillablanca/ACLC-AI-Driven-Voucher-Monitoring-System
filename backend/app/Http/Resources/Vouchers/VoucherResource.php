@@ -53,6 +53,12 @@ class VoucherResource extends JsonResource
             'priority' => $this->priority,
             'ai_flagged' => (bool) $this->ai_anomaly_flag,
             'ai_flag_source' => $this->ai_check_source, // 'rules' = the automatic check (not AI)
+            // Automatic Classification (Phase 5): the ML model's category after Submit; matches = same as the chosen one
+            'ai_category' => $this->ai_category_suggestion === null ? null : [
+                'name' => $this->ai_category_suggestion,
+                'confidence' => $this->ai_category_confidence === null ? null : (int) round((float) $this->ai_category_confidence),
+                'matches' => $this->category !== null && mb_strtolower($this->category->name) === mb_strtolower($this->ai_category_suggestion),
+            ],
             'submitted_at' => $this->submitted_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ErrorState from '@/components/common/ErrorState'
 import { plural } from '@/lib/formatters'
+import AiModelsCard from '../components/AiModelsCard'
 import AiSettingsCard from '../components/AiSettingsCard'
 import ApprovalRulesCard from '../components/ApprovalRulesCard'
 import BackupsCard from '../components/BackupsCard'
@@ -15,10 +16,11 @@ import OpenAiCard from '../components/OpenAiCard'
 import SaveChangesModal from '../components/SaveChangesModal'
 import SectionNav from '../components/SectionNav'
 import SecurityCard from '../components/SecurityCard'
+import { useAiOverview } from '../hooks/useAiOverview'
 import { useGlobalSettings } from '../hooks/useGlobalSettings'
 import { KEYS, SECTIONS, SETTINGS, draftErrors, pendingChanges, settingLabel, showValue } from '../utils'
 
-const MONEY_KEYS = [KEYS.THRESHOLD, KEYS.BUDGET_SIGNOFF, KEYS.OPENAI_CAP]
+const MONEY_KEYS = [KEYS.THRESHOLD, KEYS.OPENAI_CAP]
 
 /** "50000.00" → "50,000.00" (what a money box shows; normalizeMoney() reads it back) */
 const moneyText = (v) => (v == null ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
@@ -34,6 +36,7 @@ const moneyText = (v) => (v == null ? '' : Number(v).toLocaleString('en-US', { m
  */
 export default function GlobalSettingsPage() {
   const settings = useGlobalSettings()
+  const ai = useAiOverview() // AI models + "Test on last 30 days" (Phase 5), separate from the saved settings
   const [draft, setDraft] = useState({})
   const [overlay, setOverlay] = useState(null) // 'history' | 'discard' | 'save'
   const [active, setActive] = useState('approval')
@@ -223,7 +226,12 @@ export default function GlobalSettingsPage() {
           </div>
 
           <ApprovalRulesCard field={field} />
-          <AiSettingsCard field={field} mlService={ctx.ml_service} />
+          <AiSettingsCard
+            field={field}
+            mlService={ctx.ml_service}
+            test={ai.data ? { ...ai.data.sensitivity, total: ai.data.checks.total, days: ai.data.checks.days } : null}
+          />
+          <AiModelsCard ai={ai} />
           <div className="grid gap-4 xl:grid-cols-2">
             <OpenAiCard field={field} spent={ctx.openai_spent_this_month_usd} />
             <SecurityCard field={field} admins={ctx.admins} reviewers={ctx.reviewers} />

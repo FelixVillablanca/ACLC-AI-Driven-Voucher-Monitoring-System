@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { Loader2, NotebookPen, RotateCw } from 'lucide-react'
+import { Hourglass, Loader2, RotateCw } from 'lucide-react'
 import { normalizeApiError } from '@/lib/apiError'
 import { formatDate, formatSignInTime } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
@@ -14,8 +14,9 @@ const btn =
 
 /**
  * The cheque of an APPROVED cheque voucher, on the clerk's voucher page (cheque register, 2026-11-29):
- * record it (number, date, bank), then Release → Mark cleared, or Cancel; cancelled / stale ones stay listed below
- * and a replacement can be recorded. voucher = the VoucherResource ({ id, voucher_number, amount, payee_name }).
+ * a Supervisor enters the cheque number (Cheques to issue, user decision 2026-11-29; the clerk gets a bell notice), then
+ * the clerk does Release → Mark cleared, or Cancel; cancelled / stale ones stay listed below and the voucher goes back
+ * to the Supervisors for a replacement. voucher = the VoucherResource ({ id, voucher_number, amount, payee_name }).
  */
 export default function VoucherChequeCard({ voucher }) {
   const [attempt, setAttempt] = useState(0)
@@ -110,18 +111,14 @@ export default function VoucherChequeCard({ voucher }) {
               )}
             </>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-body text-muted-foreground">
-                {earlier.length ? 'The last cheque can’t be used any more. Record the replacement cheque.' : 'No cheque recorded yet.'}{' '}
-                Record it once it’s written, so the payment PDF and the cheque register show it.
+            <div className="flex items-start gap-2.5 rounded-[10px] bg-muted px-3.5 py-3" role="status">
+              <Hourglass className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <p className="text-body">
+                {earlier.length
+                  ? 'The last cheque can’t be used any more. A Supervisor writes the replacement cheque.'
+                  : 'Waiting for a Supervisor to write the cheque.'}{' '}
+                <span className="text-muted-foreground">You’ll get a notice with its number, and it shows here.</span>
               </p>
-              <button
-                type="button"
-                onClick={() => setDialog({ mode: 'record' })}
-                className="text-auth-button flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-3.5 text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <NotebookPen className="size-4" aria-hidden="true" /> Record cheque
-              </button>
             </div>
           )}
 

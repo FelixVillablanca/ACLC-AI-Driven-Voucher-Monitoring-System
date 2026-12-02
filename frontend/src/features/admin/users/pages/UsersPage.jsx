@@ -166,7 +166,7 @@ export default function UsersPage() {
 
         <FilterSelect label="Department" value={department ?? ''} onChange={(v) => update({ department: v })}>
           <option value="">All departments</option>
-          <option value="none">No department</option>
+          <option value="none">Officers in no department</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -293,7 +293,7 @@ function SummaryCards({ summary, onView, onNoDepartment }) {
       onClick: () => onView('inactive'),
     },
     {
-      label: 'No department',
+      label: 'Officers without a department',
       value: summary?.without_department,
       icon: Layers,
       tone: summary?.without_department ? 'bg-warning-soft text-warning' : 'bg-muted text-muted-foreground',

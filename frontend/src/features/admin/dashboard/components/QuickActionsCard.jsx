@@ -28,10 +28,7 @@ export default function QuickActionsCard() {
             <Icon className="size-3.5" aria-hidden="true" />
           </span>
           <span className="text-body-strong flex-1">{label}</span>
-          <ArrowRight
-            className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-            aria-hidden="true"
-          />
+          <ArrowRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
       ))}
     </section>

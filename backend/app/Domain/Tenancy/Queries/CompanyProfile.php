@@ -4,6 +4,7 @@ namespace App\Domain\Tenancy\Queries;
 
 use App\Models\Company;
 use App\Models\Department;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ class CompanyProfile
     public function departments(Company $company): Collection
     {
         return $company->departments()
-            ->withCount(['users' => fn ($q) => $q->where('role', '!=', 'super_admin')])
+            ->withCount('members as users_count') // its officers (department teams, 2026-11-29)
             ->with('head:id,first_name,last_name')
             ->orderByDesc('users_count')->orderBy('name')->orderBy('id')
             ->get();
@@ -49,7 +50,7 @@ class CompanyProfile
     public function users(Company $company, int $perPage = 20): LengthAwarePaginator
     {
         return CompanyDirectory::usersOf($company->id)
-            ->with('department:id,name')
+            ->with(User::departmentsList())
             ->orderBy('first_name')->orderBy('last_name')->orderBy('id')
             ->paginate($perPage);
     }

@@ -9,7 +9,7 @@ import { useUserDetail } from '../hooks/useUserDetail'
 import { lastSignInText, statusPill } from '../utils'
 
 /**
- * A person's side panel (opens with ?user={id}): who they are, role, department, sign-in facts,
+ * A person's side panel (opens with ?user={id}): who they are, role, departments (officers only), sign-in facts,
  * and the actions. `onAction('edit' | 'status' | 'password', user)`. Render inside <AnimatePresence>.
  */
 export default function UserPanel({ id, onClose, onAction }) {
@@ -116,15 +116,22 @@ export default function UserPanel({ id, onClose, onAction }) {
             <Fact label="Employee ID" value={<span className="font-mono">{u.employee_id ?? '—'}</span>} />
             <Fact label="Company" value={companyName ?? '—'} />
             <Fact
-              label="Department"
+              label={u.departments?.length > 1 ? 'Departments' : 'Department'}
               value={
-                u.department ? (
+                u.role !== 'accounting_officer' ? (
+                  <span className="text-muted-foreground">Not in departments (officers only)</span>
+                ) : u.departments?.length ? (
                   <span className="flex flex-wrap items-center gap-1.5">
-                    {u.department.name}
-                    {!u.department.is_active && <Pill tone="neutral">Deactivated</Pill>}
+                    {u.departments.map((d) => (
+                      <span key={d.id} className="flex items-center gap-1">
+                        {d.name}
+                        {d.is_head && <Pill tone="warning">Head</Pill>}
+                        {!d.is_active && <Pill tone="neutral">Deactivated</Pill>}
+                      </span>
+                    ))}
                   </span>
                 ) : (
-                  <span className="text-warning">None yet</span>
+                  <span className="text-warning">None yet: add them on the Departments page</span>
                 )
               }
             />

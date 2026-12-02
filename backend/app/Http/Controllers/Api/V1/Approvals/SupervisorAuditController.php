@@ -80,10 +80,11 @@ class SupervisorAuditController extends Controller
     public function export(ListSupervisorAuditRequest $request, TabularExport $export): Response
     {
         $filters = $request->filters();
+        TabularExport::assertFits($this->search->filtered($filters)->count(), 'entries');
         $rows = $this->search->filtered($filters)
             ->leftJoin('users', 'users.id', '=', 'audit_logs.user_id')
             ->leftJoin('companies', 'companies.id', '=', 'audit_logs.company_id')
-            ->orderByDesc('audit_logs.created_at')->orderByDesc('audit_logs.id')->limit(5000)
+            ->orderByDesc('audit_logs.created_at')->orderByDesc('audit_logs.id')
             ->get(['audit_logs.*', 'users.first_name as user_first_name', 'users.last_name as user_last_name',
                 'users.email as user_email', 'users.role as user_role', 'companies.name as company_name']);
         $presenter = (new AuditEntryPresenter($request->user()->id, finance: true))->prime($rows);

@@ -7,8 +7,11 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * POST  /api/v1/officer/budgets          allocate: department_id, fiscal_year, total_budget, alert_threshold_pct, reason?
- * PATCH /api/v1/officer/budgets/{id}     edit:     total_budget, alert_threshold_pct, reason (required), was_total, was_alert_pct
+ * Budget PROPOSALS (they all wait for a Supervisor since 2026-11-29; a reason is always required):
+ * POST  /api/v1/officer/budgets                 new budget: department_id, fiscal_year, total_budget, alert_threshold_pct, reason
+ * PATCH /api/v1/officer/budgets/{id}            change:     total_budget, alert_threshold_pct, reason, was_total, was_alert_pct
+ * PATCH /api/v1/officer/budgets/requests/{id}   update a waiting proposal: total_budget, alert_threshold_pct, reason,
+ *                                               was_requested, was_alert_pct (what the form showed)
  * Money: up to 2 decimals, never through a float (sent as text, e.g. "1600000.00"). Alert % 50–100.
  * fiscal_year: last year, this one or the next (company's fiscal year). The department must be an active one
  * of the company in X-Company-ID.
@@ -38,11 +41,21 @@ class SaveBudgetRequest extends FormRequest
         $money = ['required', 'numeric', 'min:1', 'max:9999999999999.99', 'decimal:0,2'];
         $alert = ['required', 'numeric', 'min:50', 'max:100'];
 
+        $reason = ['required', 'string', 'min:5', 'max:500'];
+        if ($this->route('changeRequest')) {
+            return [
+                'total_budget' => $money,
+                'alert_threshold_pct' => $alert,
+                'reason' => $reason,
+                'was_requested' => ['required', 'numeric'], // 409 PROPOSAL_CHANGED if someone updated it meanwhile
+                'was_alert_pct' => ['required', 'numeric'],
+            ];
+        }
         if ($this->isMethod('patch')) {
             return [
                 'total_budget' => $money,
                 'alert_threshold_pct' => $alert,
-                'reason' => ['required', 'string', 'min:5', 'max:500'],
+                'reason' => $reason,
                 'was_total' => ['required', 'numeric'],     // what the form showed (409 BUDGET_CHANGED if it's not current)
                 'was_alert_pct' => ['required', 'numeric'],
             ];
@@ -55,7 +68,7 @@ class SaveBudgetRequest extends FormRequest
             'fiscal_year' => ['required', 'integer', 'between:'.($current - 1).','.($current + 1)],
             'total_budget' => $money,
             'alert_threshold_pct' => $alert,
-            'reason' => ['nullable', 'string', 'max:500'],
+            'reason' => $reason,
         ];
     }
 
@@ -69,7 +82,7 @@ class SaveBudgetRequest extends FormRequest
             'total_budget.numeric' => 'Type an amount like 1,500,000.00.',
             'alert_threshold_pct.min' => 'The alert must be between 50% and 100%.',
             'alert_threshold_pct.max' => 'The alert must be between 50% and 100%.',
-            'reason.required' => 'Say why the budget changes (it’s kept in the history).',
+            'reason.required' => 'Say why: the Supervisor reads it before approving, and it’s kept in the history.',
             'reason.min' => 'Say a little more about why (at least 5 characters).',
         ];
     }

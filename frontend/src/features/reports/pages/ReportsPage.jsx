@@ -83,13 +83,21 @@ export default function ReportsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-page-title">Financial reports</h1>
-          <p className="text-body text-muted-foreground">Generated reports with AI narrative summaries{d ? ` · ${d.meta.company}` : ''}</p>
+          <p className="text-body text-muted-foreground">
+            Reports of your departments, with AI narrative summaries{d ? ` · ${d.meta.company}` : ''}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" onClick={() => setSchedules(true)} disabled={!d} className={outlineBtn}>
             <CalendarClock className="size-4" aria-hidden="true" /> Schedules
           </button>
-          <button type="button" onClick={() => setParam({ generate: '1' })} disabled={!d} className={primaryBtn}>
+          <button
+            type="button"
+            onClick={() => setParam({ generate: '1' })}
+            disabled={!d || d.meta.my_departments === 0}
+            title={d?.meta.my_departments === 0 ? 'You’re not in a department yet' : undefined}
+            className={primaryBtn}
+          >
             <Plus className="size-4" aria-hidden="true" /> Generate report
           </button>
         </div>
@@ -136,8 +144,7 @@ export default function ReportsPage() {
                 <option value="custom">Department</option>
               </Picker>
               <Picker label="Department" value={department} onChange={(v) => setParam({ department: v, page: null })}>
-                <option value="">Department: All</option>
-                <option value="all">Company-wide only</option>
+                <option value="">Department: All mine</option>
                 {d.meta.departments.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -167,12 +174,18 @@ export default function ReportsPage() {
               ) : (
                 <EmptyState
                   icon={FileBarChart}
-                  title="No reports yet"
-                  description={`Generate the first one, or wait for the automatic monthly report on ${formatDate(d.meta.stats.next_scheduled.date, 'MMM d')}.`}
+                  title={d.meta.my_departments === 0 ? 'You’re not in a department yet' : 'No reports yet'}
+                  description={
+                    d.meta.my_departments === 0
+                      ? 'You make and see reports for the departments you’re a member of. Ask your company’s Admin to add you to one.'
+                      : 'Generate the first report for one of your departments.'
+                  }
                   action={
-                    <button type="button" onClick={() => setParam({ generate: '1' })} className={primaryBtn}>
-                      <Plus className="size-4" aria-hidden="true" /> Generate report
-                    </button>
+                    d.meta.my_departments > 0 && (
+                      <button type="button" onClick={() => setParam({ generate: '1' })} className={primaryBtn}>
+                        <Plus className="size-4" aria-hidden="true" /> Generate report
+                      </button>
+                    )
                   }
                 />
               )}

@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Domain\Platform\SystemHealth;
+use App\Domain\Platform\SystemSettings;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
@@ -20,7 +22,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Phase 7 (2026-11-30, N+1 fix): ONE SystemSettings per request (or queued job), so the global settings are
+        // read from the database once, not once per voucher in a list. "Scoped" = forgotten between requests / jobs,
+        // so a saved change is seen by the next one (UpdateGlobalSettings also calls refresh()).
+        $this->app->scoped(SystemSettings::class);
     }
 
     /**
@@ -30,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureRateLimiting();
         $this->countFinishedJobs();
+        // Phase 7 (2026-11-30): outside production, loading a relation row by row inside a list (an "N+1") throws,
+        // so tests catch it. In production it stays allowed (a slow page is better than a broken one).
+        Model::preventLazyLoading(! $this->app->isProduction());
     }
 
     /**

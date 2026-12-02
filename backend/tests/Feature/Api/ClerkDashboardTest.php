@@ -75,7 +75,7 @@ class ClerkDashboardTest extends TestCase
         $this->dashboard()
             ->assertOk()
             ->assertJsonPath('data.company.name', 'Apex')
-            ->assertJsonPath('data.department', 'Finance Operations')
+            ->assertJsonMissingPath('data.department') // clerks have no department since 2026-11-29
             ->assertJsonPath('data.counts', ['all' => 6, 'drafts' => 2, 'returned' => 0, 'with_officer' => 1, 'with_supervisor' => 1])
             ->assertJsonPath('data.drafts_total', '48250.50')
             ->assertJsonPath('data.approved_this_month.count', 1)

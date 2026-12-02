@@ -41,6 +41,7 @@ class PaymentAfterApprovalTest extends TestCase
         parent::setUp();
         Mail::fake();
         $this->apex = Company::factory()->create(['name' => 'Apex Holdings Inc.']);
+        $this->withBanks($this->apex, 'BDO'); // the company's bank list (2026-11-29)
         $this->dept = Department::factory()->for($this->apex)->create(['name' => 'Finance Ops'])->id;
         $this->clerk = User::factory()->create(['first_name' => 'Juan', 'last_name' => 'Dela Cruz', 'company_id' => $this->apex->id]);
         $this->officer = User::factory()->officer()->create(['first_name' => 'Maria', 'company_id' => $this->apex->id]);
@@ -49,6 +50,7 @@ class PaymentAfterApprovalTest extends TestCase
             $u->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
         }
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Transportation'])->id;
+        $this->onTeam($this->officer, $this->dept); // departments are officer teams (2026-11-29)
     }
 
     private function api(string $method, string $uri, array $data = [], ?User $as = null)

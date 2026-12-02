@@ -33,7 +33,7 @@ class CompanyAccessRowResource extends JsonResource
             'role' => $this->role,
             'employee_id' => $own ? $this->employee_id : null,
             'status' => $own ? $this->accountStatus() : null,
-            'department' => $own ? $this->department?->name : null,
+            'department' => $own ? $this->departmentNames() : null,
             'home_company' => $own || ! $this->company ? null : ['id' => $this->company->id, 'name' => $this->company->name],
             'access' => $this->access_status ?? 'none',
             'access_kind' => $this->access_kind,

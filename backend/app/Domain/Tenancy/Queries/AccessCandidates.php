@@ -33,7 +33,7 @@ class AccessCandidates
     public function list(int $companyId, ?string $search = null, int $limit = 100): array
     {
         $query = self::query($companyId)
-            ->with(['department:id,name'])
+            ->with(User::departmentsList())
             ->addSelect(['access_status_for_company' => DB::table('user_company_access')
                 ->select('granted_status')
                 ->whereColumn('user_company_access.user_id', 'users.id')

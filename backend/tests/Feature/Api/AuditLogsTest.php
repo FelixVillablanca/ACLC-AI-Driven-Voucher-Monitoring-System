@@ -161,4 +161,22 @@ class AuditLogsTest extends TestCase
         $this->as('GET', '', [], $this->maria)->assertStatus(403);
         $this->actingAs($this->maria)->postJson('/api/v1/superadmin/blocked-ips', [])->assertStatus(403);
     }
+
+    /** AL3 / AL4 lists and AL2 "everything from this address" (Phase 7 coverage, 2026-11-30). */
+    public function test_filter_options_and_ip_activity(): void
+    {
+        $this->as('GET', '/options')->assertOk()
+            ->assertJsonPath('data.companies.0.name', 'Apex Holdings Inc.')
+            ->assertJsonPath('data.companies.0.suspended', false)
+            ->assertJsonStructure(['data' => ['groups']]);
+
+        $this->as('GET', '/ip/180.190.77.4')->assertOk()
+            ->assertJsonPath('data.ip', '180.190.77.4')
+            ->assertJsonPath('data.failed_sign_ins', 1)
+            ->assertJsonPath('data.accounts_tried.0.email', 'nobody@administrator.com')
+            ->assertJsonPath('data.accounts_tried.0.exists', false);
+
+        $this->as('GET', '/ip/not-an-ip')->assertNotFound(); // the route only matches IP-shaped addresses
+        $this->as('GET', '/options', [], User::factory()->admin()->create(['company_id' => $this->apex->id]))->assertForbidden();
+    }
 }

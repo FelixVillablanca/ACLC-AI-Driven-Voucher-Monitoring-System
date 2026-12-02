@@ -8,7 +8,9 @@ use App\Models\Department;
 use App\Models\User;
 use App\Models\VoucherCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -45,6 +47,7 @@ class ForecastsTest extends TestCase
         }
         $this->it = Department::factory()->for($this->apex)->create(['name' => 'IT & Systems']);
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'IT equipment'])->id;
+        $this->onTeam($this->officer, $this->it); // officers see only their departments' forecasts (2026-11-29)
     }
 
     private function api(string $method, string $uri, array $data = [], ?User $as = null, ?int $company = null)
@@ -85,9 +88,12 @@ class ForecastsTest extends TestCase
             'used_amount' => '460000.00', 'alert_threshold_pct' => 90, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        // officers: only their departments, never the company-wide forecast (2026-11-29)
         $this->api('GET', '/officer/forecasts?months=1')->assertOk()
-            ->assertJsonPath('data.months_used', 4)
-            ->assertJsonPath('data.next_month.predicted', '150000.00') // Dec: the line goes +10k a month
+            ->assertJsonPath('data.scope', 'my_departments')
+            ->assertJsonPath('data.next_month', null)
+            ->assertJsonPath('data.chart', [])
+            ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.department.name', 'IT & Systems')
             ->assertJsonPath('data.rows.0.forecast.predicted', '150000.00')
             ->assertJsonPath('data.rows.0.risk.level', 'over') // Nov 140k + Dec 150k = 290k > 140k left
@@ -101,6 +107,16 @@ class ForecastsTest extends TestCase
             ->assertJsonPath('data.budget.total', '600000.00')
             ->assertJsonPath('data.drivers.0.kind', 'trend')
             ->assertJsonPath('data.chart.6.kind', 'current'); // 6 past months, then this month
+
+        // the company-wide line is still there for the Supervisor
+        $supervisor = User::factory()->supervisor()->create(['company_id' => $this->apex->id]);
+        $supervisor->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        $this->api('GET', '/supervisor/forecasts', [], $supervisor)->assertOk()
+            ->assertJsonPath('data.months_used', 4)->assertJsonPath('data.next_month.predicted', '150000.00');
+
+        // another department's forecast: 404 for an officer who isn't on its team
+        $hr = Department::factory()->for($this->apex)->create(['name' => 'HR']);
+        $this->api('GET', "/officer/forecasts/departments/{$hr->id}")->assertNotFound();
     }
 
     public function test_not_enough_history_and_recalculate(): void
@@ -110,6 +126,7 @@ class ForecastsTest extends TestCase
         $this->api('GET', '/officer/forecasts')->assertOk()
             ->assertJsonPath('data.next_month', null)
             ->assertJsonPath('data.rows.0.risk.level', 'no_forecast')
+            ->assertJsonPath('data.rows.0.months_used', 1)
             ->assertJsonPath('data.min_months', 3);
 
         $this->approved('6000', '2026-08-05');
@@ -171,5 +188,41 @@ class ForecastsTest extends TestCase
         $northDept = Department::factory()->for($this->north)->create();
         $this->api('GET', "/supervisor/forecasts?department={$northDept->id}", [], $supervisor)->assertNotFound();
         $this->api('GET', '/supervisor/forecasts')->assertForbidden(); // the officer
+    }
+
+    /** Phase 5 (2026-11-30): the ML service fits the line (method "model"); all series in one call. */
+    public function test_the_ml_service_makes_the_forecast_when_it_is_on(): void
+    {
+        foreach (['2026-08-10', '2026-09-10', '2026-10-10'] as $i => $date) {
+            $this->approved((string) (100000 + 10000 * $i), $date);
+        }
+        config(['services.ml.url' => 'http://ml.test', 'services.ml.token' => 'secret']);
+        $point = ['value' => 130000, 'lower' => 120000, 'upper' => 140000, 'confidence' => 0.92];
+        $fit = ['slope' => 10000, 'intercept' => 100000, 'r_squared' => 1.0, 'months_used' => 3, 'points' => array_fill(0, 4, $point)];
+        Http::fake(['ml.test/forecast' => Http::response(['data' => [
+            ['key' => 'company', 'forecast' => $fit], ['key' => 'd'.$this->it->id, 'forecast' => $fit],
+        ]])]);
+
+        $this->artisan('forecasts:generate', ['--company' => $this->apex->id])->assertSuccessful();
+
+        Http::assertSent(fn (Request $r) => $r['horizon'] === 3 && count($r['series']) === 2
+            && $r['series'][0]['values'] === [100000.0, 110000.0, 120000.0] && $r->hasHeader('X-ML-Token', 'secret'));
+        $this->assertDatabaseHas('ai_forecasts', ['company_id' => $this->apex->id, 'department_id' => $this->it->id,
+            'forecast_for_month' => '2026-11-01', 'predicted_spend' => '130000.00', 'method' => 'model', 'model_version' => 'sklearn-linreg-v1']);
+        $this->assertSame(8, DB::table('ai_forecasts')->where('company_id', $this->apex->id)->where('method', 'model')->count());
+    }
+
+    public function test_service_down_falls_back_to_the_same_math_here(): void
+    {
+        foreach (['2026-08-10', '2026-09-10', '2026-10-10'] as $i => $date) {
+            $this->approved((string) (100000 + 10000 * $i), $date);
+        }
+        config(['services.ml.url' => 'http://ml.test']);
+        Http::fake(['ml.test/*' => Http::response('down', 503)]);
+
+        $this->artisan('forecasts:generate', ['--company' => $this->apex->id])->assertSuccessful();
+
+        $this->assertDatabaseHas('ai_forecasts', ['company_id' => $this->apex->id, 'forecast_for_month' => '2026-11-01',
+            'predicted_spend' => '130000.00', 'method' => 'linear_trend']);
     }
 }

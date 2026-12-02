@@ -2,6 +2,7 @@
 
 namespace App\Domain\Catalog\Payees;
 
+use App\Http\Controllers\Api\V1\BankController;
 use App\Models\Company;
 use App\Models\Payee;
 use App\Models\User;
@@ -93,6 +94,8 @@ class PayeeDirectory
             'all' => (int) $rows->sum(),
             'none' => (int) ($rows[''] ?? 0),
             'types' => $types->all(),
+            // the payee form's Bank dropdown (2026-11-29)
+            'banks' => BankController::listFor($this->company->id),
             'active' => $this->base()->where('is_active', true)->count(),
             'inactive' => $this->base()->where('is_active', false)->count(),
         ];

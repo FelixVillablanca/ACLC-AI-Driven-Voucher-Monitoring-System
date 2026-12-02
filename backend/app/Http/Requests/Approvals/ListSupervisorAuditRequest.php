@@ -35,7 +35,7 @@ class ListSupervisorAuditRequest extends FormRequest
             ])),
             'search' => ['sometimes', 'nullable', 'string', 'max:120'],
             'user' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'action' => ['sometimes', 'nullable', 'string', 'in:'.implode(',', self::actions())],
+            'action' => ['sometimes', 'nullable', 'string', 'in:'.implode(',', static::actions())],
             'table' => ['sometimes', 'nullable', 'in:'.implode(',', AuditLogSearch::VOUCHER_TABLES)],
             'page' => ['sometimes', 'integer', 'min:1'],
         ];
@@ -72,9 +72,7 @@ class ListSupervisorAuditRequest extends FormRequest
             'tables' => ($t = $this->validated('table')) ? [$t] : [],
             'from' => $from,
             'to' => $to,
-            'company_only' => $this->attributes->get('company')->id,
-            'finance_only' => true,
-        ];
+        ] + $this->scope();
     }
 
     /** The scope alone (cards, options, one entry): company + finance activity. */

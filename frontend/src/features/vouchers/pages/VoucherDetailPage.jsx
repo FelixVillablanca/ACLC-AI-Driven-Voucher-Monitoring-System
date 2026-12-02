@@ -220,7 +220,7 @@ export default function VoucherDetailPage() {
           {(v.status === 'pending' || v.status === 'under_review') && (
             <p className="text-body rounded-xl border border-dashed bg-muted px-4 py-3">
               {v.status === 'pending'
-                ? 'With the Accounting Officers of this company.'
+                ? `With the Accounting Officers of ${v.names.department ?? 'its department'}.`
                 : 'Accounting approved its step; it’s with a Supervisor / Manager for the final approval.'}{' '}
               You can't change it while it's being reviewed.{' '}
               <Link to={PATHS.CLERK_APPROVAL_GUIDE} className="text-primary hover:underline">
@@ -231,7 +231,7 @@ export default function VoucherDetailPage() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
             <div className="flex flex-col gap-4">
-              {/* cheque register (2026-11-29): record the cheque, release it, mark it cleared */}
+              {/* cheque register (2026-11-29): a Supervisor enters the cheque number; the clerk releases it and marks it cleared */}
               {v.status === 'approved' && v.payment_method === 'cheque' && <VoucherChequeCard voucher={v} />}
               <section className="overflow-hidden rounded-xl border bg-card">
                 <h2 className="text-card-title border-b px-4 py-3">Lines</h2>

@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Vouchers;
 
+use App\Rules\CompanyBankName;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -72,7 +74,10 @@ class SaveVoucherRequest extends FormRequest
             'reference_number' => ['nullable', 'string', 'max:100'],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
             'priority' => ['nullable', Rule::in(self::PRIORITIES)],
-            'bank_name' => ['nullable', 'string', 'max:150'],
+            // from the company's bank list (2026-11-29); an old voucher may keep the bank it already has
+            'bank_name' => ['nullable', 'string', 'max:150', new CompanyBankName($companyId, $this->route('voucher')
+                ? DB::table('vouchers')->where('id', (int) $this->route('voucher'))->where('company_id', $companyId)->value('bank_name')
+                : null)],
             'bank_account_number' => ['nullable', 'string', 'max:50', 'regex:/^[0-9 \-]+$/'],
             'bank_account_name' => ['nullable', 'string', 'max:150'],
             'line_items' => ['present', 'array', 'max:'.self::MAX_LINES],

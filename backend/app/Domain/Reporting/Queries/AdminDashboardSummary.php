@@ -6,6 +6,7 @@ use App\Domain\Audit\AuditCatalog;
 use App\Domain\Audit\Queries\AuditLogSearch;
 use App\Domain\Identity\Queries\CompanyUserDirectory;
 use App\Domain\Tenancy\Queries\AccessCandidates;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Models\Company;
 use App\Models\Department;
 use App\Models\User;
@@ -68,6 +69,9 @@ class AdminDashboardSummary
                     ->where('granted_status', 'pending')->where('kind', 'request')->count()) > 0
                     ? ['type' => 'join_requests', 'count' => $joinRequests] : null,
                 $usersWithoutAccess > 0 ? ['type' => 'users_without_access', 'count' => $usersWithoutAccess] : null,
+                // vouchers for these can't be submitted: nobody would review them (department teams, 2026-11-29)
+                ($noOfficers = DepartmentTeam::withoutOfficers($this->companyId))->isNotEmpty()
+                    ? ['type' => 'departments_without_officers', 'count' => $noOfficers->count(), 'names' => $noOfficers->pluck('name')->take(3)->all()] : null,
                 $departmentsWithoutHead > 0 ? ['type' => 'departments_without_head', 'count' => $departmentsWithoutHead] : null,
                 ...$companiesWithoutPayeeTypes->map(fn (Company $company) => [
                     'type' => 'company_without_payee_types',
@@ -78,6 +82,9 @@ class AdminDashboardSummary
                 $company && ! DB::table('voucher_categories')->where('is_active', true)
                     ->where(fn ($q) => $q->where('company_id', $company->id)->orWhereNull('company_id'))->exists()
                     ? ['type' => 'company_without_categories'] : null,
+                // the voucher's Bank transfer, payees' banks and cheques pick from this list (2026-11-29)
+                $company && ! DB::table('company_banks')->where('company_id', $company->id)->exists()
+                    ? ['type' => 'company_without_banks'] : null,
             ])),
             'recent_activity' => $this->recentActivity(),
         ];

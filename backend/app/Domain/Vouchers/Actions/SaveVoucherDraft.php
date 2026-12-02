@@ -34,7 +34,7 @@ class SaveVoucherDraft
                 ...$this->fields($data, $company->id),
                 'voucher_number' => VoucherNumber::draft(),
                 'company_id' => $company->id,
-                'department_id' => $data['department_id'] ?? $clerk->department_id,
+                'department_id' => $data['department_id'] ?? null, // clerks have no department (officer teams, 2026-11-29): picked per voucher
                 'created_by' => $clerk->id,
                 'currency' => 'PHP',
                 'priority' => $data['priority'] ?? 'normal',

@@ -3,10 +3,12 @@
 namespace App\Domain\Vouchers\Actions;
 
 use App\Domain\Audit\AuditTrail;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\Support\VoucherCompleteness;
 use App\Domain\Vouchers\Support\VoucherNumber;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Exceptions\ApiException;
+use App\Jobs\ClassifyVoucher;
 use App\Jobs\RunAnomalyCheck;
 use App\Models\Company;
 use App\Models\Notification;
@@ -45,6 +47,7 @@ class TransitionVoucher
         return DB::transaction(function () use ($voucher, $clerk, $company, $ip) {
             $voucher = $this->lock($voucher, S::Pending->value);
             $this->assertComplete($voucher);
+            $reviewers = $this->assertHasReviewers($voucher);
 
             $from = $voucher->status;
             $firstTime = VoucherNumber::isDraft($voucher->voucher_number);
@@ -62,16 +65,17 @@ class TransitionVoucher
                 'ai_review_finding' => null,
                 'ai_reviewed_by' => null,
                 'ai_reviewed_at' => null,
+                'ai_category_suggestion' => null, // Automatic Classification reads it again (ClassifyVoucher)
+                'ai_category_confidence' => null,
             ])->save();
 
             RunAnomalyCheck::dispatch($voucher->id)->afterCommit();
+            ClassifyVoucher::dispatch($voucher->id)->afterCommit();
 
             $this->audit($clerk, 'voucher_submitted', $voucher, $from, $ip);
 
-            // tell the Accounting Officers who work in this company
-            User::query()->where('role', 'accounting_officer')->where('is_active', true)
-                ->whereHas('accessibleCompanies', fn ($q) => $q->where('companies.id', $company->id)->where('user_company_access.granted_status', 'accepted'))
-                ->pluck('id')
+            // tell the officers of the voucher's department (its team, 2026-11-29)
+            collect($reviewers)
                 ->each(fn (int $id) => Notification::create([
                     'recipient_id' => $id,
                     'type' => 'voucher_pending',
@@ -115,6 +119,25 @@ class TransitionVoucher
     }
 
     /** What a reviewer needs (the same rule the Drafts cards show). Errors use the form's field names. */
+    /**
+     * Departments are officer teams (2026-11-29): a voucher goes only to its department's officers, so Submit is
+     * refused (422 on department_id) while that department has no active officer who can work in this company.
+     *
+     * @return list<int> the officers who will receive it
+     */
+    private function assertHasReviewers(Voucher $voucher): array
+    {
+        $ids = DepartmentTeam::recipientIds($voucher->company_id, $voucher->department_id);
+        if ($ids === []) {
+            $name = DB::table('departments')->where('id', $voucher->department_id)->value('name') ?? 'This department';
+            throw ValidationException::withMessages([
+                'department_id' => "{$name} has no Accounting Officers yet, so nobody could review this voucher. Ask your company’s Admin to add one, then submit again. Nothing was sent.",
+            ]);
+        }
+
+        return $ids;
+    }
+
     private function assertComplete(Voucher $voucher): void
     {
         $lines = DB::table('voucher_line_items')->where('voucher_id', $voucher->id)->count();

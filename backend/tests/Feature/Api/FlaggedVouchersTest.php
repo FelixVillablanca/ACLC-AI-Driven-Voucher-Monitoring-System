@@ -51,6 +51,7 @@ class FlaggedVouchersTest extends TestCase
         $this->it = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'IT equipment'])->id;
         $this->fuel = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Fuel'])->id;
         $this->payeeType = PayeeType::create(['company_id' => $this->apex->id, 'name' => 'Supplier'])->id;
+        $this->onTeam($this->officer, $this->dept); // departments are officer teams (2026-11-29)
     }
 
     private function api(string $method, string $uri, array $data = [], ?User $as = null)

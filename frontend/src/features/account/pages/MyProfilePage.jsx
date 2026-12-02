@@ -94,7 +94,13 @@ function Profile({ account, onSaved, onStale }) {
             <DetailRow label="Company">
               {account.company?.name ?? (account.role === 'super_admin' ? 'The whole platform (no single company)' : '—')}
             </DetailRow>
-            {account.role !== 'super_admin' && <DetailRow label="Department">{account.department?.name ?? 'None'}</DetailRow>}
+            {account.role === 'accounting_officer' && (
+              <DetailRow label={account.departments?.length > 1 ? 'Departments' : 'Department'}>
+                {account.departments?.length
+                  ? account.departments.map((d) => d.name + (d.is_head ? ' (head)' : '')).join(', ')
+                  : 'None yet: ask your company’s Admin'}
+              </DetailRow>
+            )}
             <DetailRow label="Employee ID">{account.employee_id ?? '—'}</DetailRow>
             <DetailRow label="Account made by">{account.created_by ?? 'The server console (setup)'}</DetailRow>
           </dl>

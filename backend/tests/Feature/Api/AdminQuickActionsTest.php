@@ -38,7 +38,7 @@ class AdminQuickActionsTest extends TestCase
     public function test_admin_adds_a_department_to_their_own_company(): void
     {
         $other = User::factory()->admin()->create(['company_id' => $this->apex->id]);
-        $head = User::factory()->supervisor()->create(['first_name' => 'Ana', 'last_name' => 'Cruz', 'company_id' => $this->apex->id]);
+        $head = User::factory()->officer()->create(['first_name' => 'Ana', 'last_name' => 'Cruz', 'company_id' => $this->apex->id]);
 
         $this->actingAs($this->admin)
             ->postJson('/api/v1/admin/departments', ['name' => '  Finance ', 'code' => 'fin', 'head_user_id' => $head->id, 'company_id' => $this->north->id])
@@ -73,16 +73,17 @@ class AdminQuickActionsTest extends TestCase
         $this->actingAs($this->admin)->postJson('/api/v1/admin/departments', ['name' => 'Operations', 'code' => 'OPS'])->assertCreated();
     }
 
-    public function test_department_head_must_be_an_active_person_of_the_company(): void
+    public function test_department_head_must_be_an_active_officer_of_the_company(): void
     {
-        $outsider = User::factory()->supervisor()->create(['company_id' => $this->north->id]);
-        $inactive = User::factory()->supervisor()->inactive()->create(['company_id' => $this->apex->id]);
+        $outsider = User::factory()->officer()->create(['company_id' => $this->north->id]);
+        $inactive = User::factory()->officer()->inactive()->create(['company_id' => $this->apex->id]);
+        $supervisor = User::factory()->supervisor()->create(['company_id' => $this->apex->id]); // only officers (2026-11-29)
 
-        foreach ([$outsider->id, $inactive->id, $this->admin->id, 999999] as $id) {
+        foreach ([$outsider->id, $inactive->id, $supervisor->id, $this->admin->id, 999999] as $id) {
             $this->actingAs($this->admin)
                 ->postJson('/api/v1/admin/departments', ['name' => 'HR', 'code' => 'HR', 'head_user_id' => $id])
                 ->assertUnprocessable()
-                ->assertJsonPath('errors.head_user_id.0', 'Choose an active person from your company.');
+                ->assertJsonPath('errors.head_user_id.0', 'Choose an active Accounting Officer: only officers can be in a department or head it.');
         }
     }
 
@@ -94,15 +95,16 @@ class AdminQuickActionsTest extends TestCase
             ->assertJsonValidationErrors(['name', 'code']);
     }
 
-    public function test_people_lookup_lists_only_the_companys_operational_users(): void
+    public function test_head_picker_lists_only_the_companys_officers(): void
     {
-        User::factory()->create(['first_name' => 'Maria', 'company_id' => $this->apex->id]);
-        User::factory()->create(['first_name' => 'Nora', 'company_id' => $this->north->id]);
+        User::factory()->create(['first_name' => 'Maria', 'company_id' => $this->apex->id]); // a clerk
+        User::factory()->officer()->create(['first_name' => 'Jose', 'company_id' => $this->apex->id]);
+        User::factory()->officer()->create(['first_name' => 'Nora', 'company_id' => $this->north->id]);
 
         $this->actingAs($this->admin)->getJson('/api/v1/admin/lookups/people')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.role', 'accounting_clerk');
+            ->assertJsonPath('data.0.role', 'accounting_officer');
     }
 
     // ---------- Grant company access ----------

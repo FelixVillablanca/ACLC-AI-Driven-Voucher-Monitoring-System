@@ -19,9 +19,9 @@ const STATUS = {
 }
 
 /**
- * The department side panel (opens with ?department={id}): details, head, and the people in it.
- * Since 2026-11-28 the People list can be changed here: "Add people" (as members, one of them as head), and per
- * person Make head / Remove as head / Remove from department (rules: ManageDepartmentPeople on the server).
+ * The department side panel (opens with ?department={id}): details, head, and its officers.
+ * Departments are officer TEAMS since 2026-11-29: the members receive and review its vouchers. "Add officers" (one
+ * of them as head), and per officer Make head / Remove as head / Remove from department (rules: ManageDepartmentPeople).
  * Render it inside <AnimatePresence> while open. `onAction('edit' | 'status', department)`.
  */
 export default function DepartmentPanel({ id, onClose, onAction }) {
@@ -101,7 +101,7 @@ export default function DepartmentPanel({ id, onClose, onAction }) {
       {d && (
         <div className="flex flex-col gap-5 px-6 py-5">
           <dl className="grid grid-cols-2 gap-3">
-            <Fact label="People" value={plural(d.people_count ?? 0, 'person', 'people')} />
+            <Fact label="Officers" value={plural(d.people_count ?? 0, 'officer', 'officers')} />
             <Fact label="Added" value={d.created_at ? formatDate(d.created_at, 'MMM d, yyyy') : '—'} />
             <div className="col-span-2">
               <Fact
@@ -127,7 +127,7 @@ export default function DepartmentPanel({ id, onClose, onAction }) {
 
           {!d.is_active && (
             <p className="text-caption rounded-[10px] bg-muted px-3.5 py-2.5">
-              Deactivated: it can't be chosen for new users. The people below stay in it.
+              Deactivated: it can't be chosen for new vouchers or officers. The officers below stay in it.
             </p>
           )}
 
@@ -162,7 +162,7 @@ function Members({ department, members, onAdd, onChange }) {
     <section aria-labelledby="dept-members" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <h3 id="dept-members" className="text-table-head text-muted-foreground">
-          People {members.status === 'success' && `· ${members.total}`}
+          Officers {members.status === 'success' && `· ${members.total}`}
         </h3>
         {department.is_active && (
           <button
@@ -170,29 +170,29 @@ function Members({ department, members, onAdd, onChange }) {
             onClick={onAdd}
             className="text-body-strong flex h-[32px] items-center gap-1.5 rounded-lg border bg-card px-3 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <UserPlus className="size-4" aria-hidden="true" /> Add people
+            <UserPlus className="size-4" aria-hidden="true" /> Add officers
           </button>
         )}
       </div>
 
       {members.status === 'loading' && (
         <div role="status" className="text-caption flex items-center gap-2 py-3">
-          <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" /> Loading people…
+          <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" /> Loading officers…
         </div>
       )}
 
       {members.status === 'error' && (
-        <ErrorState title="Couldn't load the people" message={members.error?.message} onRetry={members.retry} className="p-4" />
+        <ErrorState title="Couldn't load the officers" message={members.error?.message} onRetry={members.retry} className="p-4" />
       )}
 
       {members.status === 'success' && members.items.length === 0 && (
         <EmptyState
           icon={Users}
-          title="Nobody in this department yet"
+          title="No officers in this department yet"
           description={
             department.is_active
-              ? 'Add people from your company, or choose this department when you create a user.'
-              : 'Reactivate the department to add people.'
+              ? 'Add Accounting Officers: they receive this department’s vouchers to review.'
+              : 'Reactivate the department to add officers.'
           }
           className="p-6"
           action={

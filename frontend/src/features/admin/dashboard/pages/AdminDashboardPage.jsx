@@ -38,12 +38,7 @@ export default function AdminDashboardPage() {
 
       {status === 'error' && (
         <div className="rounded-xl border bg-card">
-          <ErrorState
-            title="Couldn't load the dashboard"
-            message={error.message}
-            requestId={error.requestId}
-            onRetry={retry}
-          />
+          <ErrorState title="Couldn't load the dashboard" message={error.message} requestId={error.requestId} onRetry={retry} />
         </div>
       )}
 
@@ -96,11 +91,7 @@ function DashboardContent({ data }) {
           label="Company access"
           icon={ArrowLeftRight}
           value={access.total}
-          pill={
-            access.users_without_access > 0
-              ? { tone: 'warning', text: plural(access.users_without_access, 'user', 'users') }
-              : null
-          }
+          pill={access.users_without_access > 0 ? { tone: 'warning', text: plural(access.users_without_access, 'user', 'users') } : null}
           caption={access.users_without_access > 0 ? 'can’t open the company yet' : 'people can open the company'}
         />
       </div>

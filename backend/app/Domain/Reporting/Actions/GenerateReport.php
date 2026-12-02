@@ -6,6 +6,7 @@ use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Audit\AuditTrail;
 use App\Domain\Reporting\Support\ReportFigures;
 use App\Domain\Reporting\Support\ReportPeriod;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Exceptions\ApiException;
 use App\Jobs\WriteReportSummary;
 use App\Models\Company;
@@ -128,14 +129,16 @@ class GenerateReport
         }
     }
 
-    /** Bell notice: to whoever made the report, or every Accounting Officer of the company for an automatic one. */
+    /**
+     * Bell notice: to whoever made the report. An automatic one is company-wide, which officers no longer see
+     * (2026-11-29): its officers get nothing (the Supervisors are told it waits for their sign-off); an automatic
+     * department report would go to that department's team.
+     */
     public static function notify(FinancialReport $report, bool $ready): void
     {
         $recipients = $report->generated_by
             ? [$report->generated_by]
-            : User::query()->where('role', 'accounting_officer')->where('is_active', true)
-                ->whereHas('accessibleCompanies', fn ($q) => $q->where('companies.id', $report->company_id)->where('user_company_access.granted_status', 'accepted'))
-                ->pluck('id')->all();
+            : ($report->department_id ? DepartmentTeam::recipientIds($report->company_id, (int) $report->department_id) : []);
         $summary = match ($report->summary_status) {
             'ready' => 'with its AI summary',
             'not_set_up' => '(AI summaries aren’t set up yet)',

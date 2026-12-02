@@ -62,7 +62,13 @@ export default function UsersTable({ users, onAction }) {
                 <td className="text-caption px-4 py-3 font-mono whitespace-nowrap">{u.employee_id ?? '—'}</td>
                 <td className="text-body px-4 py-3">{ROLE_SHORT_LABELS[u.role] ?? u.role}</td>
                 <td className="text-body px-4 py-3">
-                  {u.department ? u.department.name : <span className="text-caption">No department</span>}
+                  {u.role !== 'accounting_officer' ? (
+                    <span className="text-caption">—</span>
+                  ) : u.departments?.length ? (
+                    u.departments.map((d) => d.name).join(', ')
+                  ) : (
+                    <span className="text-caption text-warning">No department</span>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <Pill tone={pill.tone}>{pill.text}</Pill>

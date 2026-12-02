@@ -136,6 +136,12 @@ class AuditEntryPresenter
             $r->table_name === 'failed_jobs' => ['title' => ($new['count'] ?? '?').' background job(s)', 'subtitle' => 'failed_jobs'],
             $r->table_name === 'blocked_ips' => ['title' => $new['ip_address'] ?? $old['ip_address'] ?? 'IP address', 'subtitle' => $ref],
             $r->table_name === 'audit_logs' => ['title' => 'Audit log export', 'subtitle' => isset($new['count']) ? "{$new['count']} rows" : 'audit_logs'],
+            // Automatic Classification (Phase 5, 2026-11-30): the nightly training of the category model
+            $r->action === 'ai_retrain_requested' => ['title' => 'AI models', 'subtitle' => 'Retrain now (every company)'],
+            $r->action === 'ai_model_trained' => [
+                'title' => ($new['model'] ?? '') === 'anomaly_isolation_forest' ? 'Anomaly detection model' : 'Category suggestion model',
+                'subtitle' => ($new['samples'] ?? '?').' vouchers'.(isset($new['accuracy_pct']) ? ' · '.$new['accuracy_pct'].'% right in testing' : ''),
+            ],
             $this->finance && str_starts_with($r->table_name, 'voucher') => [
                 'title' => $new['voucher_number'] ?? $ref,
                 'subtitle' => implode(' · ', array_filter([$r->table_name, isset($new['step']) ? "step {$new['step']}" : null,

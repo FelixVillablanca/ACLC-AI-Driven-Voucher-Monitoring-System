@@ -4,13 +4,16 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, Banknote, Check, ChevronDown, Info, Loader2, Plus, Send, Trash2, TriangleAlert } from 'lucide-react'
 import toast from 'react-hot-toast'
+import BankSelect from '@/components/common/BankSelect'
 import ErrorState from '@/components/common/ErrorState'
 import FieldShell, { inputClass } from '@/components/common/FieldShell'
+import { bankHint, listedBank } from '@/lib/banks'
 import { PATHS } from '@/lib/constants'
 import { formatDate, formatMoney } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/useCompanyStore'
 import { createVoucher, getVoucher, getVoucherFormOptions, submitVoucher, updateVoucher } from '../api'
+import CategorySuggestion from '../components/CategorySuggestion'
 import ReturnedBanner from '../components/ReturnedBanner'
 import ReturnSummary from '../components/ReturnSummary'
 import { EMPTY_LINE, formValues, toPayload, voucherSchema } from '../schemas'
@@ -109,9 +112,9 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
   const [busy, setBusy] = useState(null) // 'save' | 'submit'
   const [formError, setFormError] = useState(null)
   const [defaults] = useState(() => {
-    const values = formValues(voucher, options.my_department_id)
+    const values = formValues(voucher)
     const payee = prefillPayeeId && options.payees?.find((p) => p.id === prefillPayeeId)
-    return payee ? { ...values, ...payeeFill(payee, values) } : values
+    return payee ? { ...values, ...payeeFill(payee, values, options.banks) } : values
   })
   const {
     register,
@@ -124,7 +127,13 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
   } = useForm({ resolver: zodResolver(voucherSchema), defaultValues: defaults })
   const { fields, append, remove } = useFieldArray({ control, name: 'line_items' })
 
-  const [method, lines, categoryId, payeeName] = useWatch({ control, name: ['payment_method', 'line_items', 'category_id', 'payee_name'] })
+  const [method, lines, categoryId, payeeName, departmentId, bankName, description, purpose] = useWatch({
+    control,
+    name: ['payment_method', 'line_items', 'category_id', 'payee_name', 'department_id', 'bank_name', 'description', 'purpose'],
+  })
+  // departments are officer teams (2026-11-29): a department nobody can review can't be submitted to
+  const chosenDepartment = options.departments.find((d) => String(d.id) === String(departmentId))
+  const noReviewers = chosenDepartment && chosenDepartment.has_officers === false
 
   // Saved payees (2026-11-26): a name that matches one fills its type, payment method and bank details
   // (empty fields only, except the payment method); the server links the voucher to it when saving.
@@ -133,8 +142,8 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
   useEffect(() => {
     if (!savedPayee || savedPayee.id === lastPayeeRef.current) return
     lastPayeeRef.current = savedPayee.id
-    Object.entries(payeeFill(savedPayee, getValues())).forEach(([k, v]) => setValue(k, v, { shouldDirty: true }))
-  }, [savedPayee, getValues, setValue])
+    Object.entries(payeeFill(savedPayee, getValues(), options.banks)).forEach(([k, v]) => setValue(k, v, { shouldDirty: true }))
+  }, [savedPayee, getValues, setValue, options.banks])
   const totalCents = (lines ?? []).reduce((sum, l) => sum + lineCents(l.quantity, l.unit_price), 0)
   const category = options.categories.find((c) => c.id === Number(categoryId))
 
@@ -397,6 +406,15 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
                     </option>
                   ))}
                 </Select>
+                <CategorySuggestion
+                  payeeName={payeeName}
+                  description={description}
+                  purpose={purpose}
+                  lines={lines}
+                  categoryId={categoryId}
+                  categories={options.categories}
+                  onUse={(id) => setValue('category_id', String(id), { shouldDirty: true, shouldValidate: true })}
+                />
               </FieldShell>
               <FieldShell id="v-voucher_type_id" label="Voucher type" error={errors.voucher_type_id?.message}>
                 <Select {...fieldProps('voucher_type_id')} {...register('voucher_type_id')}>
@@ -414,7 +432,11 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
                 required
                 error={errors.department_id?.message}
                 hint={
-                  options.departments.length ? 'Its budget is charged when the voucher is approved.' : 'No departments yet: ask your Admin.'
+                  !options.departments.length
+                    ? 'No departments yet: ask your Admin.'
+                    : noReviewers
+                      ? undefined
+                      : 'Its officers review the voucher, and its budget is charged when it’s approved.'
                 }
               >
                 <Select {...fieldProps('department_id')} {...register('department_id')}>
@@ -422,9 +444,16 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
                   {options.departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
+                      {d.has_officers === false ? ' (no officers yet)' : ''}
                     </option>
                   ))}
                 </Select>
+                {noReviewers && !errors.department_id && (
+                  <p className="text-caption text-warning">
+                    {chosenDepartment.name} has no Accounting Officers yet, so this voucher can’t be submitted. You can still save it as a
+                    draft; ask your company’s Admin to add an officer.
+                  </p>
+                )}
               </FieldShell>
               <div className="grid grid-cols-2 gap-3.5">
                 <FieldShell id="v-due_date" label="Due date" error={errors.due_date?.message}>
@@ -490,8 +519,9 @@ function VoucherForm({ options, voucher, prefillPayeeId, onReload }) {
             {errors.payment_method && <p className="text-caption text-danger">{errors.payment_method.message}</p>}
             {method === 'bank' && (
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                <FieldShell id="v-bank_name" label="Bank" error={errors.bank_name?.message}>
-                  <input {...fieldProps('bank_name')} {...register('bank_name')} maxLength={150} placeholder="e.g. BPI" />
+                {/* the company's bank list, kept by its Admin (2026-11-29) */}
+                <FieldShell id="v-bank_name" label="Bank" error={errors.bank_name?.message} hint={bankHint(options.banks, bankName)}>
+                  <BankSelect {...fieldProps('bank_name')} {...register('bank_name')} banks={options.banks} current={bankName} />
                 </FieldShell>
                 <FieldShell id="v-bank_account_name" label="Account name" error={errors.bank_account_name?.message}>
                   <input {...fieldProps('bank_account_name')} {...register('bank_account_name')} maxLength={150} />
@@ -733,14 +763,15 @@ function findPayee(payees, name) {
   return n ? (payees ?? []).find((p) => p.name.toLowerCase() === n) : undefined
 }
 
-/** What picking a saved payee fills in: its name, and its type / bank details where the form is empty. */
-function payeeFill(payee, values) {
+/** What picking a saved payee fills in: its name, and its type / bank details where the form is empty.
+ *  Its bank only if it's still on the company's bank list (2026-11-29). */
+function payeeFill(payee, values, banks = []) {
   const fill = { payee_name: payee.name }
   if (!values.payee_email && payee.email) fill.payee_email = payee.email
   if (!values.payee_type_id && payee.payee_type_id) fill.payee_type_id = payee.payee_type_id
   if (payee.default_payment_method) fill.payment_method = payee.default_payment_method
   if (payee.default_payment_method === 'bank') {
-    if (!values.bank_name && payee.bank_name) fill.bank_name = payee.bank_name
+    if (!values.bank_name && listedBank(banks, payee.bank_name)) fill.bank_name = listedBank(banks, payee.bank_name)
     if (!values.bank_account_number && payee.bank_account_number) fill.bank_account_number = payee.bank_account_number
     if (!values.bank_account_name && payee.bank_account_name) fill.bank_account_name = payee.bank_account_name
   }

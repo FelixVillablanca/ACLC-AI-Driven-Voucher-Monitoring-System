@@ -4,8 +4,10 @@ namespace App\Domain\Approvals\Queries;
 
 use App\Domain\AI\Anomaly\RuleBasedAnomalyCheck;
 use App\Domain\Platform\SystemSettings;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\Company;
+use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -19,12 +21,18 @@ use Illuminate\Support\Facades\DB;
  */
 class FlaggedVouchers
 {
-    public function __construct(private Company $company, private RuleBasedAnomalyCheck $check, private SystemSettings $settings) {}
+    /** $officer given = an Accounting Officer: only their departments' vouchers (2026-11-29); null = the whole company. */
+    public function __construct(private Company $company, private RuleBasedAnomalyCheck $check, private SystemSettings $settings, private ?User $officer = null) {}
 
     public function waiting(): Builder
     {
-        return Voucher::query()->where('company_id', $this->company->id)->where('status', S::Pending->value)
-            ->where('ai_anomaly_flag', true)->whereNull('ai_review_finding');
+        return $this->scoped(Voucher::query()->where('company_id', $this->company->id)->where('status', S::Pending->value)
+            ->where('ai_anomaly_flag', true)->whereNull('ai_review_finding'));
+    }
+
+    private function scoped(Builder $q): Builder
+    {
+        return $this->officer ? DepartmentTeam::scopeVouchers($q, $this->officer) : $q;
     }
 
     public function list(): Builder
@@ -42,7 +50,7 @@ class FlaggedVouchers
     public function stats(): array
     {
         $from = Carbon::now()->startOfMonth();
-        $flagged = Voucher::query()->where('company_id', $this->company->id)->where('ai_checked_at', '>=', $from)
+        $flagged = $this->scoped(Voucher::query()->where('company_id', $this->company->id))->where('ai_checked_at', '>=', $from)
             ->where(fn ($q) => $q->where('ai_anomaly_flag', true)->orWhereNotNull('ai_review_finding'));
 
         $confirmed = (clone $flagged)->where(fn ($q) => $q->where('ai_review_finding', 'needs_changes')
@@ -96,6 +104,13 @@ class FlaggedVouchers
         }
         $by = collect($signals)->keyBy('key');
         $parts = [];
+        // Phase 5: the company's AI model (Isolation Forest) and what drove its view
+        if (in_array($by['model']['impact'] ?? null, ['high', 'medium'], true)) {
+            $pct = (int) floor(((float) $by['model']['percentile']) * 100);
+            $why = $by['model']['drivers'] ?? [];
+            $parts[] = "The AI model rates it more unusual than {$pct}% of this company's past vouchers"
+                .($why ? ': '.implode('; ', $why).'.' : '.');
+        }
         if (in_array($by['amount']['impact'] ?? null, ['high', 'medium'], true)) {
             $parts[] = "The total is {$by['amount']['ratio']}× this department's average month for the category ({$by['amount']['normal']} in recent months).";
         }

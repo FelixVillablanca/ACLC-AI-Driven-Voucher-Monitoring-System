@@ -10,11 +10,14 @@ use App\Http\Controllers\Api\V1\Admin\LookupController;
 use App\Http\Controllers\Api\V1\Admin\SearchController as AdminSearchController;
 use App\Http\Controllers\Api\V1\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\V1\ApprovalRulesController;
+use App\Http\Controllers\Api\V1\Approvals\DepartmentActivityController;
 use App\Http\Controllers\Api\V1\Approvals\OfficerDashboardController;
 use App\Http\Controllers\Api\V1\Approvals\OfficerReviewController;
 use App\Http\Controllers\Api\V1\Approvals\SupervisorAuditController;
+use App\Http\Controllers\Api\V1\Approvals\SupervisorChequeController;
 use App\Http\Controllers\Api\V1\Approvals\SupervisorReviewController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Api\V1\Budgets\BudgetController;
 use App\Http\Controllers\Api\V1\Budgets\SupervisorBudgetController;
 use App\Http\Controllers\Api\V1\Clerk\DashboardController as ClerkDashboardController;
@@ -28,6 +31,7 @@ use App\Http\Controllers\Api\V1\Payees\PayeeController;
 use App\Http\Controllers\Api\V1\Reports\ReportController;
 use App\Http\Controllers\Api\V1\Reports\SupervisorReportController;
 use App\Http\Controllers\Api\V1\SuperAdmin\AdminController as SuperAdminAdminController;
+use App\Http\Controllers\Api\V1\SuperAdmin\AiController;
 use App\Http\Controllers\Api\V1\SuperAdmin\AuditLogController;
 use App\Http\Controllers\Api\V1\SuperAdmin\BackupController;
 use App\Http\Controllers\Api\V1\SuperAdmin\BlockedIpController;
@@ -40,6 +44,7 @@ use App\Http\Controllers\Api\V1\SuperAdmin\SecurityAlertController;
 use App\Http\Controllers\Api\V1\SuperAdmin\SystemHealthController;
 use App\Http\Controllers\Api\V1\Support\SupportController;
 use App\Http\Controllers\Api\V1\TwoFactorLoginController;
+use App\Http\Controllers\Api\V1\Vouchers\CategorySuggestionController;
 use App\Http\Controllers\Api\V1\Vouchers\ChequeController;
 use App\Http\Controllers\Api\V1\Vouchers\VoucherController;
 use Illuminate\Support\Facades\Route;
@@ -143,9 +148,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('/departments/{department}/reactivate', [AdminDepartmentController::class, 'reactivate'])->whereNumber('department')->middleware('throttle:30,1')->name('departments.reactivate');
             // Configuration -> Categories page (2026-11-22): categories, voucher types and payee types in one place
             Route::get('/catalog', [AdminCatalogController::class, 'index'])->name('catalog.index');
-            Route::post('/catalog/{kind}', [AdminCatalogController::class, 'store'])->whereIn('kind', ['categories', 'voucher_types', 'payee_types'])->middleware('throttle:30,1')->name('catalog.store');
-            Route::patch('/catalog/{kind}/{id}', [AdminCatalogController::class, 'update'])->whereIn('kind', ['categories', 'voucher_types', 'payee_types'])->whereNumber('id')->middleware('throttle:30,1')->name('catalog.update');
-            Route::delete('/catalog/{kind}/{id}', [AdminCatalogController::class, 'destroy'])->whereIn('kind', ['categories', 'voucher_types', 'payee_types'])->whereNumber('id')->middleware('throttle:30,1')->name('catalog.destroy');
+            Route::post('/catalog/{kind}', [AdminCatalogController::class, 'store'])->whereIn('kind', ['categories', 'voucher_types', 'payee_types', 'banks'])->middleware('throttle:30,1')->name('catalog.store');
+            Route::patch('/catalog/{kind}/{id}', [AdminCatalogController::class, 'update'])->whereIn('kind', ['categories', 'voucher_types', 'payee_types', 'banks'])->whereNumber('id')->middleware('throttle:30,1')->name('catalog.update');
+            Route::delete('/catalog/{kind}/{id}', [AdminCatalogController::class, 'destroy'])->whereIn('kind', ['categories', 'voucher_types', 'payee_types', 'banks'])->whereNumber('id')->middleware('throttle:30,1')->name('catalog.destroy');
             Route::post('/catalog/categories/{id}/deactivate', [AdminCatalogController::class, 'deactivate'])->whereNumber('id')->middleware('throttle:30,1')->name('catalog.deactivate');
             Route::post('/catalog/categories/{id}/reactivate', [AdminCatalogController::class, 'reactivate'])->whereNumber('id')->middleware('throttle:30,1')->name('catalog.reactivate');
             // System -> Audit logs (2026-11-22): this company's entries only, never voucher activity, read-only
@@ -220,6 +225,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             // 6 tries a minute: each save checks the password, so guessing it here is slow
             Route::put('/settings', [GlobalSettingsController::class, 'update'])->middleware('throttle:6,1')->name('settings.update');
             Route::get('/settings/history', [GlobalSettingsController::class, 'history'])->name('settings.history');
+            // AI models (Phase 5, 2026-11-30, Framer BfnusLHkd): status, "Test on last 30 days", Retrain now
+            Route::get('/ai', [AiController::class, 'show'])->name('ai.show');
+            Route::post('/ai/retrain', [AiController::class, 'retrain'])->middleware('throttle:3,1')->name('ai.retrain');
 
             // Companies tab (Framer vnNFYExpX) + C1-C8: list, export, side panel, suspend, reactivate
             Route::prefix('companies')->name('companies.')->controller(SuperAdminCompanyController::class)->group(function () {
@@ -277,6 +285,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::prefix('vouchers')->name('vouchers.')->controller(VoucherController::class)
             ->middleware(['role:accounting_clerk', 'company'])->group(function () {
                 Route::get('/form-options', 'formOptions')->name('form-options');
+                // Automatic Classification (Phase 5, 2026-11-30): the category the ML model suggests while the clerk types
+                Route::post('/suggest-category', CategorySuggestionController::class)->middleware('throttle:30,1')->name('suggest-category');
                 Route::get('/', 'index')->name('index');
                 Route::post('/', 'store')->middleware('throttle:60,1')->name('store');
                 Route::get('/{voucher}', 'show')->whereNumber('voucher')->name('show');
@@ -289,10 +299,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('/{voucher}/cancel', 'cancel')->whereNumber('voucher')->middleware('throttle:30,1')->name('cancel');
                 Route::delete('/{voucher}', 'destroy')->whereNumber('voucher')->middleware('throttle:30,1')->name('destroy');
                 Route::post('/drafts/delete', 'destroyMany')->middleware('throttle:10,1')->name('drafts.delete');
-                // cheque register (2026-11-29): the cheques of one approved cheque voucher, and recording one
+                // cheque register (2026-11-29): the cheques of one approved cheque voucher (a Supervisor records them)
                 Route::get('/{voucher}/cheques', [ChequeController::class, 'forVoucher'])->whereNumber('voucher')->name('cheques.index');
-                Route::post('/{voucher}/cheques', [ChequeController::class, 'store'])->whereNumber('voucher')->middleware('throttle:30,1')->name('cheques.store');
             });
+
+        // BANKS (2026-11-29): the company's bank list for every bank dropdown (kept by the Admin, read-only here)
+        Route::get('/banks', [BankController::class, 'index'])
+            ->middleware(['role:accounting_clerk,accounting_officer,supervisor_manager', 'company'])->name('banks.index');
 
         // CHEQUE REGISTER (2026-11-29): clerks see their own vouchers' cheques and move them along; officers and
         // supervisors see the whole company's register, read-only
@@ -340,11 +353,24 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('/vouchers/{voucher}/normal', 'markNormal')->whereNumber('voucher')->middleware('throttle:60,1')->name('vouchers.normal');
             });
 
+        // ACCOUNTING OFFICER department Activity (2026-11-29): each department's audit log, for the officers on its team
+        Route::prefix('officer/departments')->name('officer.departments.')->controller(DepartmentActivityController::class)
+            ->middleware(['role:accounting_officer', 'company'])->group(function () {
+                Route::get('/', 'departments')->name('index');
+                Route::get('/{department}/activity', 'activity')->whereNumber('department')->name('activity');
+                Route::get('/{department}/activity/export', 'exportActivity')->whereNumber('department')->middleware('throttle:10,1')->name('activity.export');
+                Route::get('/{department}/activity/{id}', 'entry')->whereNumber(['department', 'id'])->name('activity.entry');
+            });
+
         // SUPERVISOR / MANAGER Level 2 (2026-11-27, Framer RRXP4iCfd … WAk4RKdFc): final approval, the company in X-Company-ID
         Route::prefix('supervisor')->name('supervisor.')->controller(SupervisorReviewController::class)
             ->middleware(['role:supervisor_manager', 'company'])->group(function () {
                 Route::get('/summary', 'summary')->name('summary');
                 Route::get('/dashboard', 'dashboard')->name('dashboard'); // landing page (Framer YKfX_oJ3a)
+                // "Cheques to issue" (2026-11-29): the Supervisor enters the cheque number, the clerk is told
+                Route::get('/cheques/to-issue', [SupervisorChequeController::class, 'toIssue'])->name('cheques.to-issue');
+                Route::post('/vouchers/{voucher}/cheque', [SupervisorChequeController::class, 'store'])->whereNumber('voucher')
+                    ->middleware('throttle:30,1')->name('vouchers.cheque');
                 Route::get('/review-options', 'options')->name('review-options');
                 Route::get('/queue', 'index')->name('queue');
                 Route::get('/vouchers/{voucher}', 'show')->whereNumber('voucher')->name('vouchers.show');
@@ -363,6 +389,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::prefix('supervisor/reports')->name('supervisor.reports.')->controller(SupervisorReportController::class)
             ->middleware(['role:supervisor_manager', 'company'])->group(function () {
                 Route::get('/', 'index')->name('index');
+                Route::get('/preview', 'preview')->name('preview');
+                Route::post('/', 'store')->middleware('throttle:10,1')->name('store'); // "Generate company report" (2026-11-29)
                 Route::get('/{report}', 'show')->whereNumber('report')->name('show');
                 Route::post('/{report}/signoff', 'signOff')->whereNumber('report')->middleware('throttle:30,1')->name('signoff');
                 Route::post('/{report}/return', 'sendBack')->whereNumber('report')->middleware('throttle:30,1')->name('return');
@@ -396,6 +424,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::get('/departments/{department}', 'department')->whereNumber('department')->name('department');
                 Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
                 Route::patch('/{budget}', 'update')->whereNumber('budget')->middleware('throttle:30,1')->name('update');
+                Route::patch('/requests/{changeRequest}', 'reviseRequest')->whereNumber('changeRequest')->middleware('throttle:30,1')->name('requests.update');
                 Route::delete('/requests/{changeRequest}', 'cancelRequest')->whereNumber('changeRequest')->middleware('throttle:30,1')->name('requests.cancel');
             });
 

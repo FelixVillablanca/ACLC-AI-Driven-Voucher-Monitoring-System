@@ -20,7 +20,13 @@ export default function CatalogActionDialog({ kind, item, action, onClose }) {
       title: `Delete “${item.name}”?`,
       label: `Delete ${kind.one}`,
       tone: 'danger',
-      lines: ['It disappears from the list clerks choose from.', 'No voucher uses it, so nothing else changes.', "This can't be undone."],
+      lines: [
+        'It disappears from the list clerks choose from.',
+        kind.keepsName && item.vouchers_count > 0
+          ? `The ${item.vouchers_count} vouchers (and payees, cheques) that name it keep “${item.name}”.`
+          : 'No voucher uses it, so nothing else changes.',
+        "This can't be undone.",
+      ],
       done: `“${item.name}” was deleted.`,
     },
     deactivate: {

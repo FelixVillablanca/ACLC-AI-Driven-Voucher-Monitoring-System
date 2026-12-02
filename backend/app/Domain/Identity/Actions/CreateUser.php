@@ -6,6 +6,7 @@ use App\Domain\Audit\AuditTrail;
 use App\Domain\Identity\Support\EmployeeIdGenerator;
 use App\Domain\Identity\Support\TwoFactorRules;
 use App\Domain\Tenancy\Support\AdminCompany;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Models\Company;
 use App\Models\Notification;
 use App\Models\User;
@@ -60,13 +61,17 @@ class CreateUser
             'password' => $data['password'], // hashed by the User model
             'role' => $data['role'],
             'company_id' => $data['company_id'],
-            'department_id' => $data['department_id'] ?? null,
             'is_active' => true,
             'access_status' => 'accepted',
             'last_login_at' => null, // never signed in yet
         ]);
 
         TwoFactorRules::applyFor($user); // "Require two-step for Accounting & Supervisors" (2026-11-28)
+
+        // an officer may start in one department (more are added on the Departments page)
+        if ($user->role === DepartmentTeam::MEMBER_ROLE && ! empty($data['department_id'])) {
+            $user->departments()->attach($data['department_id'], ['added_by' => $admin->id]);
+        }
 
         if (! $isAdminRole) {
             $user->accessibleCompanies()->attach(

@@ -126,8 +126,12 @@ class SampleUsersSeeder extends Seeder
                     'is_active' => true,
                     'access_status' => 'accepted',
                     'company_id' => $company?->id,
-                    'department_id' => $department?->id,
                 ]);
+
+                // Departments have officer members only (2026-11-29); other roles' 'department' is ignored
+                if ($department && $user->role === 'accounting_officer') {
+                    $user->departments()->syncWithoutDetaching([$department->id => ['added_by' => $admin?->id]]);
+                }
 
                 $access = collect($row['access'])->mapWithKeys(fn (string $name) => [
                     $this->company($name)->id => ['granted_status' => 'accepted', 'granted_by' => $admin?->id],

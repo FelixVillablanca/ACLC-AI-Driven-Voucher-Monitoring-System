@@ -32,14 +32,23 @@ class ClerkVouchersTest extends TestCase
 
     private int $payeeType;
 
+    private int $department;
+
+    private User $reviewer;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->apex = Company::factory()->create(['name' => 'Apex Holdings Inc.']);
         $this->north = Company::factory()->create(['name' => 'Northfield']);
-        $dept = Department::factory()->for($this->apex)->create(['name' => 'Finance']);
-        $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id, 'department_id' => $dept->id]);
+        // clerks have no department (officer teams, 2026-11-29): the voucher names it
+        $this->department = Department::factory()->for($this->apex)->create(['name' => 'Finance'])->id;
+        $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id]);
         $this->clerk->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        // someone on the department's team, so its vouchers can be submitted (department teams, 2026-11-29)
+        $this->reviewer = User::factory()->officer()->create(['first_name' => 'Team', 'company_id' => $this->apex->id]);
+        $this->reviewer->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        $this->onTeam($this->reviewer, $this->department);
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Utilities'])->id;
         $this->payeeType = PayeeType::create(['company_id' => $this->apex->id, 'name' => 'Supplier'])->id;
     }
@@ -53,6 +62,7 @@ class ClerkVouchersTest extends TestCase
     {
         return array_merge([
             'category_id' => $this->category,
+            'department_id' => $this->department,
             'payment_method' => 'cash',
             'payee_name' => 'PLDT Inc.',
             'payee_type_id' => $this->payeeType,
@@ -110,9 +120,11 @@ class ClerkVouchersTest extends TestCase
 
     public function test_submit_numbers_the_voucher_and_tells_the_officers(): void
     {
-        $officer = User::factory()->officer()->create(['company_id' => $this->apex->id]);
-        $officer->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        $officer = $this->reviewer; // on the Finance team
         $otherOfficer = User::factory()->officer()->create(['company_id' => $this->north->id]);
+        // an officer of the same company who isn't on the Finance team isn't told (department teams, 2026-11-29)
+        $notOnTeam = User::factory()->officer()->create(['company_id' => $this->apex->id]);
+        $notOnTeam->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
 
         $id = $this->api('POST', '/vouchers', $this->full())->json('data.id');
         $this->api('POST', "/vouchers/{$id}/submit")
@@ -126,6 +138,7 @@ class ClerkVouchersTest extends TestCase
 
         $this->assertDatabaseHas('notifications', ['recipient_id' => $officer->id, 'type' => 'voucher_pending', 'voucher_id' => $id]);
         $this->assertDatabaseMissing('notifications', ['recipient_id' => $otherOfficer->id]);
+        $this->assertDatabaseMissing('notifications', ['recipient_id' => $notOnTeam->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'voucher_submitted', 'record_id' => $id]);
 
         // the state machine refuses a second submit and any edit now
@@ -149,13 +162,21 @@ class ClerkVouchersTest extends TestCase
         // a clerk with no department of their own: the draft saves, Submit asks for a department
         $noDept = User::factory()->create(['company_id' => $this->apex->id]);
         $noDept->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
-        $id = $this->api('POST', '/vouchers', $this->full(), $noDept)->assertCreated()->assertJsonPath('data.department_id', null)->json('data.id');
+        $id = $this->api('POST', '/vouchers', $this->full(['department_id' => null]), $noDept)->assertCreated()->assertJsonPath('data.department_id', null)->json('data.id');
         $this->api('POST', "/vouchers/{$id}/submit", [], $noDept)->assertUnprocessable()->assertJsonValidationErrors(['department_id']);
 
-        // another department of the company is fine (central accounting prepares vouchers for every department)
+        // any department of the company may be chosen, but only once it has officers to review it (2026-11-29)
         $ops = Department::factory()->for($this->apex)->create(['name' => 'Operations']);
         $voucher = $this->api('GET', "/vouchers/{$id}", [], $noDept)->json('data');
         $this->api('PATCH', "/vouchers/{$id}", $this->full(['department_id' => $ops->id, 'updated_at' => $voucher['updated_at']]), $noDept)->assertOk();
+        $this->api('GET', '/vouchers/form-options', [], $noDept)
+            ->assertJsonPath('data.departments.0.name', 'Finance')->assertJsonPath('data.departments.0.has_officers', true)
+            ->assertJsonPath('data.departments.1.name', 'Operations')->assertJsonPath('data.departments.1.has_officers', false);
+        $this->api('POST', "/vouchers/{$id}/submit", [], $noDept)->assertUnprocessable()
+            ->assertJsonPath('errors.department_id.0', fn (string $m) => str_starts_with($m, 'Operations has no Accounting Officers yet'));
+        $this->assertDatabaseHas('vouchers', ['id' => $id, 'status' => 'draft']);
+
+        $this->onTeam($this->reviewer, $ops);
         $this->api('POST', "/vouchers/{$id}/submit", [], $noDept)->assertOk()->assertJsonPath('data.department_id', $ops->id);
     }
 

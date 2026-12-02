@@ -18,27 +18,30 @@ const TYPES = [
   { key: 'custom', label: 'Department' },
 ]
 
-const schema = z
-  .object({
-    type: z.enum(['monthly', 'quarterly', 'custom']),
-    period: z.string().optional(),
-    from: z.string().optional(),
-    to: z.string().optional(),
-    department_id: z.string().optional(),
-    summary: z.boolean(),
-    breakdown: z.boolean(),
-    flagged: z.boolean(),
-    forecast: z.boolean(),
-  })
-  .superRefine((v, ctx) => {
-    if (v.type === 'custom') {
-      if (!v.department_id) ctx.addIssue({ code: 'custom', path: ['department_id'], message: 'Pick the department this report is for.' })
-      if (!v.from) ctx.addIssue({ code: 'custom', path: ['from'], message: 'Pick the first day.' })
-      if (!v.to) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Pick the last day.' })
-      if (v.from && v.to && v.to < v.from)
-        ctx.addIssue({ code: 'custom', path: ['to'], message: 'The last day must be on or after the first day.' })
-    } else if (!v.period) ctx.addIssue({ code: 'custom', path: ['period'], message: 'Pick the period.' })
-  })
+const schema = (companyWide) =>
+  z
+    .object({
+      type: z.enum(['monthly', 'quarterly', 'custom']),
+      period: z.string().optional(),
+      from: z.string().optional(),
+      to: z.string().optional(),
+      department_id: z.string().optional(),
+      summary: z.boolean(),
+      breakdown: z.boolean(),
+      flagged: z.boolean(),
+      forecast: z.boolean(),
+    })
+    .superRefine((v, ctx) => {
+      // officers report on their own departments only (2026-11-29): a department is always needed
+      if (!companyWide && !v.department_id)
+        ctx.addIssue({ code: 'custom', path: ['department_id'], message: 'Pick the department this report is for.' })
+      if (v.type === 'custom') {
+        if (!v.from) ctx.addIssue({ code: 'custom', path: ['from'], message: 'Pick the first day.' })
+        if (!v.to) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Pick the last day.' })
+        if (v.from && v.to && v.to < v.from)
+          ctx.addIssue({ code: 'custom', path: ['to'], message: 'The last day must be on or after the first day.' })
+      } else if (!v.period) ctx.addIssue({ code: 'custom', path: ['period'], message: 'Pick the period.' })
+    })
 
 /** form values → API body */
 function toBody(v) {
@@ -54,8 +57,19 @@ function toBody(v) {
  * department, what to include, and a live line "186 approved vouchers · ₱1,284,560 will be included".
  * The AI summary option is off and explained when OpenAI isn't set up (ai.configured) or is paused at the cap.
  * Success: toast + onCreated(report) (the page opens it; the summary fills in by itself).
+ * companyWide (the Supervisor's "Generate company report", 2026-11-29): Monthly / Quarterly for the whole company, no
+ * department; pass generate / preview for the Supervisor's endpoints. It waits for ANOTHER Supervisor's sign-off.
  */
-export default function GenerateReportModal({ departments, ai, onClose, onCreated }) {
+export default function GenerateReportModal({
+  departments = [],
+  ai,
+  onClose,
+  onCreated,
+  companyWide = false,
+  generate = generateReport,
+  preview: previewCall = previewReport,
+}) {
+  const types = companyWide ? TYPES.filter((t) => t.key !== 'custom') : TYPES
   const months = useMemo(() => monthChoices(), [])
   const quarters = useMemo(() => quarterChoices(), [])
   const today = new Date().toISOString().slice(0, 10)
@@ -69,7 +83,7 @@ export default function GenerateReportModal({ departments, ai, onClose, onCreate
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema(companyWide)),
     defaultValues: {
       type: 'monthly',
       period: months[1]?.value, // last full month
@@ -90,13 +104,14 @@ export default function GenerateReportModal({ departments, ai, onClose, onCreate
   const [preview, setPreview] = useState({ key: null, data: null, error: null })
   useEffect(() => {
     const body = JSON.parse(previewKey)
-    if (body.type === 'custom' ? !body.from || !body.to : !body.period) return undefined
+    if ((!companyWide && !body.department_id) || (body.type === 'custom' ? !body.from || !body.to : !body.period)) return undefined
     const ctrl = new AbortController()
     const { includes, ...params } = body // eslint-disable-line no-unused-vars
-    previewReport(params, { signal: ctrl.signal })
+    previewCall(params, { signal: ctrl.signal })
       .then((data) => setPreview({ key: previewKey, data, error: null }))
       .catch((error) => !ctrl.signal.aborted && setPreview({ key: previewKey, data: null, error }))
     return () => ctrl.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewKey])
 
   const pickType = (t) => {
@@ -107,7 +122,7 @@ export default function GenerateReportModal({ departments, ai, onClose, onCreate
   const save = handleSubmit(async (v) => {
     setFormError(null)
     try {
-      const report = await generateReport(toBody(v))
+      const report = await generate(toBody(v))
       toast.success(
         report.summary_status === 'queued'
           ? `${report.title} is ready. The AI summary is being written (about 20 seconds).`
@@ -143,8 +158,12 @@ export default function GenerateReportModal({ departments, ai, onClose, onCreate
 
   return (
     <ModalShell
-      title="Generate financial report"
-      subtitle="Figures are frozen when it’s made"
+      title={companyWide ? 'Generate company report' : 'Generate financial report'}
+      subtitle={
+        companyWide
+          ? 'All departments · figures are frozen when it’s made · another Supervisor signs it off'
+          : 'Figures are frozen when it’s made'
+      }
       width={540}
       onClose={onClose}
       keepOpenOnBackdrop={isSubmitting}
@@ -153,8 +172,8 @@ export default function GenerateReportModal({ departments, ai, onClose, onCreate
         <div className="flex flex-col gap-4 overflow-y-auto px-6 py-5">
           <div className="flex flex-col gap-1.5">
             <span className="text-label">Report type</span>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Report type">
-              {TYPES.map((t) => (
+            <div className={cn('grid gap-2', companyWide ? 'grid-cols-2' : 'grid-cols-3')} role="radiogroup" aria-label="Report type">
+              {types.map((t) => (
                 <button
                   key={t.key}
                   type="button"
@@ -214,27 +233,29 @@ export default function GenerateReportModal({ departments, ai, onClose, onCreate
                 )}
               </FieldShell>
             )}
-            <div className={cn(type === 'custom' && 'sm:col-span-2')}>
-              <FieldShell id="r-dept" label="Department" required={type === 'custom'} error={errors.department_id?.message}>
-                {selectWrap(
-                  'r-dept',
-                  {
-                    props: register('department_id'),
-                    options: [
-                      <option key="all" value="">
-                        {type === 'custom' ? 'Choose a department…' : 'All departments'}
-                      </option>,
-                      ...departments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      )),
-                    ],
-                  },
-                  errors.department_id,
-                )}
-              </FieldShell>
-            </div>
+            {!companyWide && (
+              <div className={cn(type === 'custom' && 'sm:col-span-2')}>
+                <FieldShell id="r-dept" label="Department" required error={errors.department_id?.message}>
+                  {selectWrap(
+                    'r-dept',
+                    {
+                      props: register('department_id'),
+                      options: [
+                        <option key="all" value="">
+                          Choose one of your departments…
+                        </option>,
+                        ...departments.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        )),
+                      ],
+                    },
+                    errors.department_id,
+                  )}
+                </FieldShell>
+              </div>
+            )}
           </div>
 
           <fieldset className="flex flex-col gap-2">

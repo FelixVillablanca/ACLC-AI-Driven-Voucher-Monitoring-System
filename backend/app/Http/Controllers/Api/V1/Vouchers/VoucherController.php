@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Vouchers;
 
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\Actions\DeleteVoucherDrafts;
 use App\Domain\Vouchers\Actions\EmailPayee;
 use App\Domain\Vouchers\Actions\SaveVoucherDraft;
@@ -9,6 +10,7 @@ use App\Domain\Vouchers\Actions\TransitionVoucher;
 use App\Domain\Vouchers\Queries\ClerkVouchers;
 use App\Domain\Vouchers\Support\PaymentSlipPdf;
 use App\Domain\Vouchers\Support\VoucherPdf;
+use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vouchers\DeleteDraftsRequest;
 use App\Http\Requests\Vouchers\EmailPayeeRequest;
@@ -50,10 +52,14 @@ class VoucherController extends Controller
             // saved payees (2026-11-26): picking one fills type, payment and bank details
             'payees' => DB::table('payees')->where('company_id', $company->id)->where('is_active', true)->orderBy('name')->limit(2000)
                 ->get(['id', 'name', 'payee_type_id', 'tin', 'email', 'default_payment_method', 'bank_name', 'bank_account_number', 'bank_account_name']),
-            'departments' => DB::table('departments')->where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']),
+            // has_officers = someone can review its vouchers; Submit is refused without (department teams, 2026-11-29)
+            'departments' => DB::table('departments')->where('company_id', $company->id)->where('is_active', true)->orderBy('name')
+                ->get(['id', 'name', 'code'])
+                ->map(fn ($d) => (array) $d + ['has_officers' => DepartmentTeam::recipientIds($company->id, (int) $d->id) !== []]),
+            // the Bank transfer dropdown: the company's bank list, kept by its Admin (2026-11-29)
+            'banks' => BankController::listFor($company->id),
             'payment_methods' => SaveVoucherRequest::PAYMENT_METHODS,
             'priorities' => SaveVoucherRequest::PRIORITIES,
-            'my_department_id' => $request->user()->department_id,
         ]]);
     }
 

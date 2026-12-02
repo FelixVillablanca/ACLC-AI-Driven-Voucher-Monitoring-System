@@ -34,10 +34,8 @@ class UserResource extends JsonResource
             'company' => CompanySummaryResource::make($this->whenLoaded('company')),
             // "No company yet" Admins: when the account is removed unless given a company (2026-11-28)
             'company_deadline' => UnassignedAdmins::deadlineFor($this->resource)?->toIso8601String(),
-            'department' => $this->whenLoaded('department', fn () => $this->department ? [
-                'id' => $this->department->id,
-                'name' => $this->department->name,
-            ] : null),
+            // officers only: their department teams [{id, name, code, is_active, is_head}] (2026-11-29)
+            'departments' => $this->whenLoaded('departments', fn () => $this->departmentsSummary()),
             // The companies this user may switch between (only approved, active ones)
             'companies' => CompanySummaryResource::collection($this->whenLoaded('accessibleCompanies')),
         ];

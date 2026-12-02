@@ -30,6 +30,7 @@ export function suggestCode(name = '') {
 export const VIEWS = [
   { key: null, label: 'All', count: 'all' },
   { key: 'active', label: 'Active', count: 'active' },
+  { key: 'no_officers', label: 'No officers', count: 'no_officers', tone: 'warning' },
   { key: 'no_head', label: 'No head', count: 'no_head', tone: 'warning' },
   { key: 'inactive', label: 'Inactive', count: 'inactive' },
 ]

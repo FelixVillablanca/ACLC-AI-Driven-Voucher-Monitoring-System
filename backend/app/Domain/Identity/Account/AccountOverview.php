@@ -19,7 +19,7 @@ class AccountOverview
 
     public function for(User $user, string $currentSessionId): array
     {
-        $user->loadMissing(['company', 'department']);
+        $user->loadMissing(['company', ...User::departmentsList()]);
 
         $lastLogins = DB::table('audit_logs')->where('action', 'login')->where('user_id', $user->id)
             ->latest('id')->limit(2)->get(['created_at', 'ip_address', 'new_values']);
@@ -43,7 +43,7 @@ class AccountOverview
             'personal_email' => $user->personal_email,
             'role' => $user->role,
             'company' => $user->company ? ['id' => $user->company->id, 'name' => $user->company->name] : null,
-            'department' => $user->department ? ['id' => $user->department->id, 'name' => $user->department->name] : null,
+            'departments' => $user->departmentsSummary(), // officers only (department teams, 2026-11-29)
             'member_since' => ($created?->created_at ? Carbon::parse($created->created_at) : $user->created_at)?->toIso8601String(),
             'created_by' => $created?->user_id ? User::find($created->user_id)?->full_name : null,
             'previous_sign_in' => $previous ? [

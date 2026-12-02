@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Budgets;
 
 use App\Domain\AI\Forecasting\ForecastBoard;
 use App\Domain\AI\Forecasting\GenerateForecasts;
+use App\Domain\Budgets\Actions\ConsumeBudget;
 use App\Domain\Budgets\Actions\DecideBudgetChange;
 use App\Domain\Budgets\Queries\BudgetBoard;
 use App\Domain\Budgets\Support\FiscalYear;
@@ -17,8 +18,8 @@ use Throwable;
 
 /**
  * The Supervisor / Manager's Budgets (2026-11-27; Framer adI8wBXHd overview, KHqkVA77a approve top-up).
- * Company = X-Company-ID (role:supervisor_manager + company). Read-only budgets + the sign-off of Accounting's
- * pending changes. Another company's request = 404.
+ * Company = X-Company-ID (role:supervisor_manager + company). Read-only budgets + the approval of the departments'
+ * budget proposals: since 2026-11-29 EVERY new budget and every change waits here. Another company's request = 404.
  *   GET  /supervisor/budgets?year=                         overview (same numbers as Accounting's) + pending requests
  *   POST /supervisor/budgets/requests/{id}/approve         approved_budget?, note?
  *   POST /supervisor/budgets/requests/{id}/decline         note
@@ -55,34 +56,41 @@ class SupervisorBudgetController extends Controller
         return response()->json(['data' => ['id' => $r->id, 'status' => $r->status]]);
     }
 
-    /** Every pending request of the company (any fiscal year), oldest first, with what approving it would do. */
+    /**
+     * Every pending proposal of the company (any fiscal year), oldest first, with what approving it would do.
+     * kind 'allocate' = a new budget (no allocation yet: current = 0, "used" = what the department already had approved
+     * that year, which the new budget starts with); 'change' = an existing budget.
+     */
     private function pending(Request $request): array
     {
         $company = $request->attributes->get('company');
         $rows = BudgetChangeRequest::query()->where('company_id', $company->id)->where('status', 'pending')
-            ->with(['allocation.department:id,name', 'requester:id,first_name,last_name'])->orderBy('created_at')->get();
+            ->with(['allocation', 'department:id,name', 'requester:id,first_name,last_name'])->orderBy('created_at')->get();
         $risk = $rows->isEmpty() ? collect() : $this->forecastRisk($request);
 
         return $rows->map(function (BudgetChangeRequest $r) use ($request, $company, $risk) {
-            /** @var BudgetAllocation $b */
+            /** @var BudgetAllocation|null $b */
             $b = $r->allocation;
-            $used = (string) $b->used_amount;
-            $forecast = (int) $b->fiscal_year === FiscalYear::current($company) ? ($risk[$b->department_id] ?? null) : null;
+            $year = (int) $r->fiscal_year;
+            $current = $r->isNew() ? '0.00' : (string) $r->current_budget;
+            $used = $b ? (string) $b->used_amount : ConsumeBudget::usedFor($company, (int) $r->department_id, $year);
+            $forecast = $year === FiscalYear::current($company) ? ($risk[$r->department_id] ?? null) : null;
 
             return [
                 'id' => $r->id,
-                'budget_id' => $b->id,
-                'department' => ['id' => $b->department_id, 'name' => $b->department?->name],
-                'fiscal_year' => (int) $b->fiscal_year,
-                'fiscal_label' => FiscalYear::label($company, (int) $b->fiscal_year),
-                'current_budget' => (string) $r->current_budget,
+                'kind' => $r->kind,
+                'budget_id' => $b?->id,
+                'department' => ['id' => $r->department_id, 'name' => $r->department?->name],
+                'fiscal_year' => $year,
+                'fiscal_label' => FiscalYear::label($company, $year),
+                'current_budget' => $current,
                 'requested_budget' => (string) $r->requested_budget,
-                'change' => bcsub((string) $r->requested_budget, (string) $r->current_budget, 2),
-                'current_alert_pct' => (float) $r->current_alert_pct,
+                'change' => bcsub((string) $r->requested_budget, $current, 2),
+                'current_alert_pct' => $r->current_alert_pct !== null ? (float) $r->current_alert_pct : null,
                 'requested_alert_pct' => (float) $r->requested_alert_pct,
-                'budget_now' => (string) $b->total_budget, // ≠ current_budget = the budget moved since (approve → 409)
+                'budget_now' => $b ? (string) $b->total_budget : null, // ≠ current_budget = the budget moved since (approve → 409)
                 'used' => $used,
-                'used_pct' => BudgetAllocation::pct($used, (string) $b->total_budget, 1),
+                'used_pct' => $b ? BudgetAllocation::pct($used, (string) $b->total_budget, 1) : null,
                 'after_pct' => BudgetAllocation::pct($used, (string) $r->requested_budget, 1),
                 'reason' => $r->reason,
                 'requested_by' => $r->requester ? trim($r->requester->first_name.' '.$r->requester->last_name) : null,

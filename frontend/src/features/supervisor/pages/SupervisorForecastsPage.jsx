@@ -5,7 +5,7 @@ import EmptyState from '@/components/common/EmptyState'
 import ErrorState from '@/components/common/ErrorState'
 import { inputClass } from '@/components/common/FieldShell'
 import { compactMoney } from '@/features/budgets'
-import { ForecastChart, RiskPill } from '@/features/forecasts'
+import { ForecastChart, methodText, RiskPill } from '@/features/forecasts'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { PATHS } from '@/lib/constants'
 import { formatDate, formatMoney, plural } from '@/lib/formatters'
@@ -56,7 +56,7 @@ export default function SupervisorForecastsPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-page-title">Forecasts{d?.view === 'department' ? ` · ${d.department.name}` : ''}</h1>
           <p className="text-body text-muted-foreground">
-            Linear trend of approved spending
+            {methodText(d?.method)} of approved spending
             {d ? (d.generated_at ? ` · updated ${formatDate(d.generated_at, 'MMM d, yyyy')}` : ' · not worked out yet') : ''}
             {d ? ` · ${d.company}` : ''}
           </p>
@@ -322,7 +322,7 @@ function Recommendation({ d }) {
         </Link>
       ) : (
         <p className="text-caption">
-          No budget change is waiting for your sign-off{d.view === 'department' ? ' for this department' : ''}.
+          No budget proposal is waiting for your approval{d.view === 'department' ? ' for this department' : ''}.
         </p>
       )}
     </section>

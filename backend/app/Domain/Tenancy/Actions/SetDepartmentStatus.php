@@ -37,7 +37,7 @@ class SetDepartmentStatus
             }
 
             $department->forceFill(['is_active' => $active])->save();
-            $people = User::where('department_id', $department->id)->where('role', '!=', 'super_admin')->count();
+            $people = $department->members()->count(); // its officers (they keep their membership)
 
             AuditTrail::record([
                 'user_id' => $admin->id,

@@ -64,10 +64,16 @@ class StoreUserRequest extends FormRequest
             // At least 12 characters, with at least one letter AND one number
             'password' => ['required', 'string', 'min:12', 'max:64', 'regex:/[A-Za-z]/', 'regex:/[0-9]/'],
             'role' => ['required', Rule::in(self::ROLES)],
+            // Optional first department, for officers only (departments = officer teams, 2026-11-29)
             'department_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('departments', 'id')->where('company_id', $companyId),
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if ($value && $this->input('role') !== 'accounting_officer') {
+                        $fail('Only Accounting Officers can be in a department.');
+                    }
+                },
+                Rule::exists('departments', 'id')->where('company_id', $companyId)->where('is_active', true),
             ],
         ];
     }
@@ -102,7 +108,7 @@ class StoreUserRequest extends FormRequest
             'password.regex' => 'The password must contain both letters and numbers.',
             'role.required' => 'Choose a role.',
             'role.in' => 'Choose Clerk, Officer or Supervisor. Admin accounts are created by a Super Admin.',
-            'department_id.exists' => 'Choose a department of your company.',
+            'department_id.exists' => 'Choose an active department of your company.',
         ];
     }
 }

@@ -15,9 +15,9 @@ import { KINDS, kindOf } from '../utils'
 
 /**
  * Configuration → Categories (code-first 2026-11-22): everything clerks choose from on a voucher,
- * in ONE page with 3 tabs: Voucher categories, Voucher types, Payee types (?tab=…).
+ * in ONE page with 4 tabs: Voucher categories, Voucher types, Payee types, Banks (?tab=…; Banks 2026-11-29).
  * Only the Admin's company; built-in categories are shown read-only. A used item can't be deleted
- * (rename it, or deactivate a category instead).
+ * (rename it, or deactivate a category instead); a bank can, since records keep its name.
  */
 export default function CategoriesPage() {
   const companyName = useAuthStore((s) => s.user?.company?.name) ?? 'your company'
@@ -69,7 +69,7 @@ export default function CategoriesPage() {
         </button>
       </div>
 
-      <div role="tablist" aria-label="Lists" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div role="tablist" aria-label="Lists" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {KINDS.map((k) => {
           const active = k.key === kind.key
           const list = catalog.lists?.[k.key]
@@ -163,7 +163,9 @@ export default function CategoriesPage() {
           <EmptyState
             icon={kind.icon}
             title={`No ${kind.tab.toLowerCase()} yet`}
-            description={`Clerks need at least one before they can write vouchers. ${kind.intro}`}
+            description={
+              kind.empty ? `${kind.intro} ${kind.empty}` : `Clerks need at least one before they can write vouchers. ${kind.intro}`
+            }
             action={
               <button
                 type="button"
@@ -205,9 +207,10 @@ export default function CategoriesPage() {
 
         {catalog.status === 'success' && ownTotal > 0 && (
           <p className="text-caption">
-            {term ? `${plural(own.length, 'match', 'matches')} of ${ownTotal}` : plural(ownTotal, kind.one, `${kind.one}s`)} · a used one
-            can't be deleted
-            {kind.details ? '; deactivate it instead' : '; rename it instead'}.
+            {term ? `${plural(own.length, 'match', 'matches')} of ${ownTotal}` : plural(ownTotal, kind.one, `${kind.one}s`)} ·{' '}
+            {kind.keepsName
+              ? 'vouchers keep the bank name they were saved with, so deleting or renaming one never changes them.'
+              : `a used one can't be deleted${kind.details ? '; deactivate it instead' : '; rename it instead'}.`}
           </p>
         )}
       </section>
@@ -229,7 +232,7 @@ function ItemTable({ kind, items, onEdit, onAct, readOnly = false }) {
             <th scope="col" className="px-4 py-2.5">
               Name
             </th>
-            {kind.details && (
+            {kind.code && (
               <th scope="col" className="px-4 py-2.5">
                 Code
               </th>
@@ -254,7 +257,7 @@ function ItemTable({ kind, items, onEdit, onAct, readOnly = false }) {
                 <span className="text-body-strong block">{item.name}</span>
                 {item.description && <span className="text-caption block max-w-md truncate">{item.description}</span>}
               </td>
-              {kind.details && <td className="text-caption px-4 py-3 font-mono">{item.code ?? '—'}</td>}
+              {kind.code && <td className="text-caption px-4 py-3 font-mono">{item.code ?? '—'}</td>}
               <td className="text-body px-4 py-3 text-right tabular-nums">{formatNumber(item.vouchers_count)}</td>
               {kind.details && (
                 <td className="px-4 py-3">
@@ -288,9 +291,13 @@ function ItemTable({ kind, items, onEdit, onAct, readOnly = false }) {
                         </IconButton>
                       ))}
                     <IconButton
-                      label={item.vouchers_count > 0 ? `${item.name} is used by vouchers, so it can't be deleted` : `Delete ${item.name}`}
+                      label={
+                        item.vouchers_count > 0 && !kind.keepsName
+                          ? `${item.name} is used by vouchers, so it can't be deleted`
+                          : `Delete ${item.name}`
+                      }
                       onClick={() => onAct(item, 'delete')}
-                      disabled={item.vouchers_count > 0}
+                      disabled={item.vouchers_count > 0 && !kind.keepsName}
                       className="hover:text-danger"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />

@@ -1,0 +1,21 @@
+# Static analysis (Phase 7, 2026-11-30): Larastan reads the PHP code and finds bugs without running it
+# (wrong types, missing methods, undefined variables, calls that can never work).
+# Run:  vendor/bin/phpstan analyse   (backend). Level 0 = loosest … 10 = strictest.
+includes:
+    - vendor/larastan/larastan/extension.neon
+    # The 202 findings that existed when Larastan was adopted (2026-11-30), almost all blind spots: query aliases and
+    # computed columns it can't see, and enum values added by raw-SQL migrations it can't read. New code must pass;
+    # fix and remove entries over time (vendor/bin/phpstan analyse --generate-baseline rewrites the file).
+    - phpstan-baseline.neon
+
+parameters:
+    paths:
+        - app/
+    level: 5
+    tmpDir: storage/framework/phpstan
+    # The starting schema is a SQL dump (database/schema/mysql-schema.sql), the later changes are migrations:
+    # Larastan reads both to know every table's columns (and so every model's properties).
+    # Models declare dates / decimals in a casts() method: read it (else every date looks like text)
+    parseModelCastsMethod: true
+    squashedMigrationsPath:
+        - database/schema

@@ -14,6 +14,7 @@ use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Approvals\Support\ReviewOptions;
 use App\Domain\Audit\AuditTrail;
 use App\Domain\Platform\SystemSettings;
+use App\Domain\Vouchers\Cheques\ChequesToIssue;
 use App\Domain\Vouchers\Support\VoucherPdf;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Http\Controllers\Controller;
@@ -76,6 +77,8 @@ class SupervisorReviewController extends Controller
                 // Financial reports sidebar item (Framer AaD8UZ08p): reports waiting for a Supervisor's sign-off
                 'reports_to_sign' => FinancialReport::query()->where('company_id', $company->id)
                     ->where('signoff_status', 'pending')->count(),
+                // Cheques to issue (2026-11-29): approved cheque vouchers still without a cheque number
+                'cheques_to_issue' => (new ChequesToIssue($company))->count(),
             ];
         })]);
     }
@@ -237,7 +240,8 @@ class SupervisorReviewController extends Controller
     public function exportReviews(Request $request, TabularExport $export): Response
     {
         [$month, $action, $search] = $this->historyFilters($request);
-        $rows = $this->decisions($request)->query($month, $action, $search)->limit(5000)->get()->map(function ($r) {
+        TabularExport::assertFits($this->decisions($request)->query($month, $action, $search)->count(), 'decisions');
+        $rows = $this->decisions($request)->query($month, $action, $search)->get()->map(function ($r) {
             $d = $this->decisionRow($r);
 
             return [

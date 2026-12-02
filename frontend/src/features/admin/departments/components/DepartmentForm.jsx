@@ -136,11 +136,11 @@ export default function DepartmentForm({
             >
               <option value="">
                 {people.status === 'loading'
-                  ? 'Loading people…'
+                  ? 'Loading officers…'
                   : people.status === 'error'
-                    ? "Couldn't load people"
+                    ? "Couldn't load officers"
                     : choices.length === 0
-                      ? 'No people in your company yet'
+                      ? 'No Accounting Officers in your company yet'
                       : 'No head (optional)'}
               </option>
               {choices.map((p) => (
@@ -219,6 +219,6 @@ export default function DepartmentForm({
 
 function headHint(people) {
   if (people.status === 'error') return people.error?.message ?? 'Optional. You can choose a head later.'
-  if (people.status === 'success' && people.people.length === 0) return 'Create users first, then choose a head.'
-  return 'Optional. The head joins this department (moved from their current one, if any). One head per department.'
+  if (people.status === 'success' && people.people.length === 0) return 'Create an Accounting Officer first, then choose a head.'
+  return 'Optional. Only Accounting Officers can head a department; the head also joins it and is the only one who proposes its budget.'
 }

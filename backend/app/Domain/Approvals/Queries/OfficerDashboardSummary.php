@@ -4,6 +4,7 @@ namespace App\Domain\Approvals\Queries;
 
 use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Budgets\Support\FiscalYear;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\BudgetAllocation;
 use App\Models\Company;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  *   top          the first 4 of the queue: flagged first, then oldest
  *   budgets      this fiscal year's department budgets (budget_allocations, yearly), most used first
  *   spend        approved spending in the company this month vs the same days last month
+ * Since 2026-11-29 (departments = officer teams) queue, top, budgets and spend cover only the officer's departments
+ * (DepartmentTeam; vouchers with no department stay visible, as in the queue); mine / review_time are their own anyway.
  */
 class OfficerDashboardSummary
 {
@@ -29,7 +32,8 @@ class OfficerDashboardSummary
 
     public function queue(): array
     {
-        $base = fn () => DB::table('vouchers')->where('company_id', $this->company->id)->where('status', S::Pending->value);
+        $base = fn () => DepartmentTeam::scopeVouchers(DB::table('vouchers')->where('company_id', $this->company->id)
+            ->where('status', S::Pending->value), $this->officer, 'department_id');
 
         return [
             'total' => $base()->count(),
@@ -86,6 +90,7 @@ class OfficerDashboardSummary
             'elapsed_pct' => FiscalYear::elapsedPct($this->company, $year),
             'rows' => DB::table('budget_allocations as b')->join('departments as d', 'd.id', '=', 'b.department_id')
                 ->where('b.company_id', $this->company->id)->where('b.fiscal_year', $year)->where('b.total_budget', '>', 0)
+                ->whereIn('b.department_id', DepartmentTeam::departmentIdsOf($this->officer) ?: [0])
                 ->get(['d.id', 'd.name', 'b.total_budget', 'b.used_amount', 'b.alert_threshold_pct'])
                 ->map(fn ($b) => [
                     'department_id' => $b->id,
@@ -106,8 +111,8 @@ class OfficerDashboardSummary
         $prevStart = $start->copy()->subMonthNoOverflow();
         $prevSameDay = $prevStart->copy()->addSeconds($start->diffInSeconds($now)); // the same point in last month
 
-        $sum = fn ($from, $to) => (string) DB::table('vouchers')->where('company_id', $this->company->id)->where('status', S::Approved->value)
-            ->whereBetween('approved_at', [$from, $to])->sum('amount');
+        $sum = fn ($from, $to) => (string) DepartmentTeam::scopeVouchers(DB::table('vouchers')->where('company_id', $this->company->id)
+            ->where('status', S::Approved->value)->whereBetween('approved_at', [$from, $to]), $this->officer, 'department_id')->sum('amount');
         $current = $sum($start, $now);
         $before = $sum($prevStart, $prevSameDay);
 

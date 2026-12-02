@@ -3,6 +3,7 @@
 namespace App\Domain\Reporting\Actions;
 
 use App\Domain\Audit\AuditTrail;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Exceptions\ApiException;
 use App\Models\Company;
@@ -48,6 +49,10 @@ class SignOffReport
     {
         return DB::transaction(function () use ($reportId, $ticks, $comment, $supervisor, $company, $ip) {
             $r = $this->lock($reportId, $company);
+            // segregation of duties (2026-11-29): a Supervisor can now make company reports; someone else signs them off
+            if ((int) $r->generated_by === (int) $supervisor->id) {
+                throw new ApiException('You made this report, so another Supervisor / Manager has to sign it off.', 'SELF_SIGNOFF', 403);
+            }
             $checks = $this->checks($r);
             $errors = [];
             if ($checks['needs_summary_review'] && empty($ticks['summary_reviewed'])) {
@@ -112,14 +117,12 @@ class SignOffReport
         return $r;
     }
 
-    /** Whoever made the report, or every Accounting Officer of the company for an automatic one. */
+    /** Whoever made the report; an automatic company-wide one has no officer to tell (officers don't see those, 2026-11-29). */
     private function notify(FinancialReport $r, string $title, string $message): void
     {
         $recipients = $r->generated_by
             ? [$r->generated_by]
-            : User::query()->where('role', 'accounting_officer')->where('is_active', true)
-                ->whereHas('accessibleCompanies', fn ($q) => $q->where('companies.id', $r->company_id)->where('user_company_access.granted_status', 'accepted'))
-                ->pluck('id')->all();
+            : ($r->department_id ? DepartmentTeam::recipientIds($r->company_id, (int) $r->department_id) : []);
         foreach ($recipients as $id) {
             Notification::create(['recipient_id' => $id, 'type' => 'report_signoff', 'title' => $title, 'message' => $message]);
         }

@@ -25,8 +25,8 @@ class AdminDashboardTest extends TestCase
         $north = Company::factory()->create(['name' => 'Northfield']);
         $admin = User::factory()->admin()->create(['company_id' => $apex->id]);
 
-        Department::factory()->for($apex)->create(['head_user_id' => $admin->id]);
-        Department::factory()->for($apex)->create();   // no head
+        Department::factory()->for($apex)->create(['name' => 'Accounting', 'head_user_id' => $admin->id]);
+        Department::factory()->for($apex)->create(['name' => 'Human Resources']);   // no head
         Department::factory()->for($north)->create();  // another company: not counted
 
         // Apex has no payee types; Northfield has some (but isn't this Admin's business)
@@ -49,10 +49,13 @@ class AdminDashboardTest extends TestCase
             ->assertJsonPath('data.company_access', ['total' => 1, 'users_without_access' => 1])
             ->assertJsonPath('data.needs_attention', [
                 ['type' => 'users_without_access', 'count' => 1],
+                // nobody could review their vouchers, so they can't be submitted (department teams, 2026-11-29)
+                ['type' => 'departments_without_officers', 'count' => 2, 'names' => ['Accounting', 'Human Resources']],
                 ['type' => 'departments_without_head', 'count' => 1],
                 ['type' => 'company_without_payee_types', 'company' => ['id' => $apex->id, 'name' => 'Apex']],
                 ['type' => 'company_without_voucher_types'],
                 ['type' => 'company_without_categories'],
+                ['type' => 'company_without_banks'],
             ])
             ->assertJsonPath('data.recent_activity', []);
     }

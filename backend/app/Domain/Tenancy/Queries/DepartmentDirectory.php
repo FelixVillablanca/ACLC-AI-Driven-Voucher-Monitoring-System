@@ -2,21 +2,21 @@
 
 namespace App\Domain\Tenancy\Queries;
 
-use App\Domain\Identity\Queries\CompanyUserDirectory;
+use App\Domain\Tenancy\Actions\ManageDepartmentPeople;
 use App\Models\Department;
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The Admin's Departments page (Organization → Departments, code-first 2026-11-22).
  * Always ONE company: the Admin's own. Another company's department is never listed, and
  * opening one by id gives 404 (DepartmentDirectory::find).
  *
- * People "in" a department = users.department_id (never Super Admins).
+ * People "in" a department = its officer members (department_members, 2026-11-29; see DepartmentTeam).
  */
 class DepartmentDirectory
 {
-    public const VIEWS = ['active', 'inactive', 'no_head'];
+    public const VIEWS = ['active', 'inactive', 'no_head', 'no_officers'];
 
     public const SORTS = ['name', 'name_desc', 'people', 'newest'];
 
@@ -47,6 +47,11 @@ class DepartmentDirectory
             'active' => $query->where('departments.is_active', true),
             'inactive' => $query->where('departments.is_active', false),
             'no_head' => $query->where('departments.is_active', true)->whereNull('departments.head_user_id'),
+            // nobody can review its vouchers, so they can't be submitted (DepartmentTeam, 2026-11-29)
+            'no_officers' => $query->where('departments.is_active', true)->whereNotExists(fn ($q) => $q->from('department_members')
+                ->join('users', 'users.id', '=', 'department_members.user_id')
+                ->whereColumn('department_members.department_id', 'departments.id')
+                ->where('users.role', 'accounting_officer')->where('users.is_active', true)),
             default => $query,
         };
     }
@@ -56,7 +61,7 @@ class DepartmentDirectory
     {
         return $query
             ->with(['head:id,first_name,last_name,is_active'])
-            ->withCount(['users as people_count' => fn (Builder $q) => $q->where('role', '!=', 'super_admin')]);
+            ->withCount(['members as people_count']);
     }
 
     public function sort(Builder $query, ?string $sort): Builder
@@ -77,6 +82,7 @@ class DepartmentDirectory
             'active' => $this->view($this->base($search), 'active')->count(),
             'inactive' => $this->view($this->base($search), 'inactive')->count(),
             'no_head' => $this->view($this->base($search), 'no_head')->count(),
+            'no_officers' => $this->view($this->base($search), 'no_officers')->count(),
         ];
     }
 
@@ -89,11 +95,11 @@ class DepartmentDirectory
             'total' => (clone $all)->count(),
             'active' => (clone $all)->where('is_active', true)->count(),
             'without_head' => (clone $all)->where('is_active', true)->whereNull('head_user_id')->count(),
-            // people of this company who aren't in any department yet
-            'people_without_department' => User::where('company_id', $this->companyId)
-                ->whereIn('role', AccessCandidates::OPERATIONAL_ROLES)
-                ->where('is_active', true)
-                ->whereNull('department_id')
+            // officers who can work here but aren't in any of this company's departments (they receive no vouchers)
+            'people_without_department' => ManageDepartmentPeople::eligibleQuery($this->companyId)
+                ->whereNotIn('id', DB::table('department_members')
+                    ->join('departments', 'departments.id', '=', 'department_members.department_id')
+                    ->where('departments.company_id', $this->companyId)->select('department_members.user_id'))
                 ->count(),
         ];
     }
@@ -111,39 +117,35 @@ class DepartmentDirectory
     }
 
     /**
-     * "Add people" picker (2026-11-28): active clerks / officers / supervisors of the company who aren't in this
-     * department yet, A–Z, at most 50, with their current department (they'd be moved) and whether they head it.
+     * "Add people" picker: active officers who can work in this company (ManageDepartmentPeople::eligibleQuery) and
+     * aren't in this department yet, A–Z, at most 50, with the company's departments they're already in.
      */
     public function candidates(Department $department, ?string $search = null)
     {
-        $like = $search ? '%'.addcslashes($search, '%_\\').'%' : null;
+        $like = $search ? '%'.addcslashes($search, '\\%_').'%' : null;
 
-        return User::query()
-            ->where('company_id', $this->companyId)
-            ->whereIn('role', CompanyUserDirectory::ROLES)
-            ->where('is_active', true)->where('access_status', '!=', 'rejected')
-            ->where(fn ($q) => $q->whereNull('department_id')->orWhere('department_id', '!=', $department->id))
+        return ManageDepartmentPeople::eligibleQuery($this->companyId)
+            ->whereNotIn('id', DB::table('department_members')->where('department_id', $department->id)->select('user_id'))
             ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", [$like])
                 ->orWhere('email', 'like', $like)->orWhere('employee_id', 'like', $like)))
-            ->with('department:id,name,head_user_id')
+            ->with(['departments' => fn ($q) => $q->where('departments.company_id', $this->companyId)
+                ->select('departments.id', 'departments.name', 'departments.head_user_id')->orderBy('departments.name')])
             ->orderBy('first_name')->orderBy('last_name')->orderBy('id')
             ->limit(50)
             ->get();
     }
 
-    /** How many active operational users the company has (no users = a department can't have a head). */
+    /** How many active officers can work here (none = a department can't get members or a head). */
     public function activeUsersCount(): int
     {
-        return User::query()->where('company_id', $this->companyId)
-            ->whereIn('role', CompanyUserDirectory::ROLES)->where('is_active', true)->count();
+        return ManageDepartmentPeople::eligibleQuery($this->companyId)->count();
     }
 
     /** The people in one department, A–Z, 20 a page (the side panel). */
     public function members(Department $department, int $perPage = 20)
     {
-        return User::where('department_id', $department->id)
-            ->where('role', '!=', 'super_admin')
-            ->orderBy('first_name')->orderBy('last_name')
+        return $department->members()
+            ->orderBy('users.first_name')->orderBy('users.last_name')
             ->paginate($perPage);
     }
 }

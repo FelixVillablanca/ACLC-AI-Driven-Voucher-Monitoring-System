@@ -2,9 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
-use App\Domain\Tenancy\Queries\CompanyDirectory;
+use App\Domain\Tenancy\Actions\ManageDepartmentPeople;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\StoreDepartmentRequest;
 use App\Models\Company;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,9 +42,8 @@ class LookupController extends Controller
      */
     public function people(Request $request): JsonResponse
     {
-        $people = CompanyDirectory::usersOf((int) ($request->user()->company_id ?? 0))
-            ->whereIn('role', StoreDepartmentRequest::OPERATIONAL_ROLES)
-            ->where('is_active', true)
+        // the head picker: only officers can head a department (departments = officer teams, 2026-11-29)
+        $people = ManageDepartmentPeople::eligibleQuery((int) ($request->user()->company_id ?? 0))
             ->orderBy('first_name')->orderBy('last_name')
             ->limit(500)
             ->get(['id', 'first_name', 'last_name', 'role']);

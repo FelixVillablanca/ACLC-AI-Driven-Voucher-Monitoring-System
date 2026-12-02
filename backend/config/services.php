@@ -47,8 +47,11 @@ return [
     ],
 
     // Python ML microservice (Phase 5). Empty URL = not set up yet; the System health check says so.
+    // ML_SERVICE_TOKEN = a shared secret the service checks on every call (same value in its environment).
     'ml' => [
         'url' => env('ML_SERVICE_URL'),
+        'token' => env('ML_SERVICE_TOKEN'),
+        'timeout' => (int) env('ML_SERVICE_TIMEOUT', 3),
     ],
 
     // OpenAI (2026-11-27): writes the financial reports' narrative summaries. Empty key = not set up: reports

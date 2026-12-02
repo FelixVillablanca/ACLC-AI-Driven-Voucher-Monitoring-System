@@ -21,6 +21,38 @@ export const OFFICER_CATEGORIES = [
 
 export const OFFICER_GUIDES = [
   {
+    slug: 'department-activity',
+    title: 'Your department’s activity log',
+    summary: 'Everything that happens in your departments, read-only, for every officer on the team.',
+    category: 'review',
+    icon: Users,
+    tone: 'primary',
+    updated: 'Nov 2026',
+    action: { to: PATHS.OFFICER_ACTIVITY, label: 'Open department activity' },
+    related: ['review-queue', 'change-budget-allocation'],
+    sections: [
+      {
+        id: 'what',
+        title: 'What’s in it',
+        blocks: [
+          {
+            p: 'Department activity shows every audit entry about one of your departments, newest first: vouchers created and submitted, the Level 1 and Level 2 decisions, cheques, budget proposals and approvals, reports, forecasts, and the Admin’s changes to the team (who joined, who left, the head). Amounts are shown.',
+          },
+          {
+            list: [
+              'Pick the department at the top (you see only the ones you’re a member of).',
+              'Choose the dates, search, or filter by person, action or table.',
+              'Click a row for the details: what changed (old → new), the IP address and the tamper check.',
+              'Export log downloads what’s filtered as a CSV.',
+            ],
+            ordered: true,
+          },
+          { note: 'The log is read-only: nobody can edit or delete an entry.', tone: 'primary', title: 'Can’t be changed' },
+        ],
+      },
+    ],
+  },
+  {
     slug: 'return-or-reject',
     title: 'When to return a voucher instead of rejecting it',
     summary: 'Returning keeps the voucher alive; rejecting closes it for good.',
@@ -165,7 +197,7 @@ export const OFFICER_GUIDES = [
         title: 'Order and tabs',
         blocks: [
           {
-            p: 'The queue lists every voucher waiting for Level 1 in the company you’re working in, oldest first. Tabs: All, Flagged, High value, Near SLA (close to the review time) and Resubmitted.',
+            p: 'The queue lists the vouchers waiting for Level 1 in YOUR departments (the ones your Admin added you to, see My profile), oldest first. Another department’s vouchers go to its own officers. Tabs: All, Flagged, High value, Near SLA (close to the review time) and Resubmitted.',
           },
           (rules) => ({
             p: `Vouchers should be reviewed within ${sla(rules)}. Past 75% of that time they show ⏱. It’s a warning only: nothing is cancelled.`,
@@ -205,9 +237,9 @@ export const OFFICER_GUIDES = [
         title: 'What the check looks at',
         blocks: [
           {
-            note: 'Right now the check is a set of plain rules, not AI. The AI model planned for later will replace the score.',
+            note: 'Once your company has 30 or more past vouchers, an AI model (Isolation Forest) rates how unusual each voucher is compared with all of them and says why, e.g. “more unusual than 97% of past vouchers: the amount is 4× the usual for Office supplies”. Until then, and whenever the AI service is off, the plain rules below check alone. The page says “AI model” or “Automatic check” so you know which one it was.',
             tone: 'info',
-            title: 'Not AI yet',
+            title: 'AI model + plain rules',
           },
           { p: 'After every submission it compares the voucher with the company’s history and gives a score from 0 to 1:' },
           {
@@ -248,8 +280,8 @@ export const OFFICER_GUIDES = [
   },
   {
     slug: 'change-budget-allocation',
-    title: 'Changing a department’s budget allocation',
-    summary: 'Yearly budgets, alerts, and when a Supervisor must sign off.',
+    title: 'Proposing a department’s budget',
+    summary: 'Yearly budgets for your departments: the department head proposes every new budget and change, a Supervisor approves it.',
     category: 'budgets',
     icon: PieChart,
     tone: 'warning',
@@ -263,27 +295,28 @@ export const OFFICER_GUIDES = [
         title: 'One budget per department per year',
         blocks: [
           {
-            p: 'Each department gets one budget for the fiscal year. “Used” grows by itself when a voucher of that department gets its FINAL approval. Vouchers still in review show as “Pending in queue”.',
+            p: 'Each department gets one budget for the fiscal year. Budgets shows only YOUR departments (the ones your Admin added you to). “Used” grows by itself when a voucher of that department gets its FINAL approval. Vouchers still in review show as “Pending in queue”.',
           },
           { p: 'A new budget starts with what the department already had approved that year.' },
         ],
       },
       {
         id: 'edit',
-        title: 'Edit allocation',
+        title: 'Propose a budget or a change',
         blocks: [
           {
             list: [
-              'Open the department in Budgets and click Edit allocation (or ✎ in the list).',
-              'Type the new amount and, if you like, a new alert %. A reason is required: it’s kept in the change history.',
-              'Save.',
+              'Only the department’s HEAD can do this. Other members see the budget, the monthly spending and any waiting proposal, without the buttons.',
+              'No budget yet: click Propose a budget (or Propose in the list). Has one: open the department and click Propose a change (or ✎ in the list).',
+              'Type the amount and the alert %. A reason is required: the Supervisor reads it, and it’s kept in the history.',
+              'Send to Supervisor.',
             ],
             ordered: true,
           },
           {
-            note: 'A change of the amount bigger than the sign-off limit (₱250,000.00 unless the Super Admin changed it) isn’t applied at once: it waits for a Supervisor’s sign-off and shows as “Change waiting”. You can cancel your own request. The Supervisor approves it (a top-up may be approved for less than you asked) or declines it with a reason, and you get a bell notice either way.',
+            note: 'Nothing changes until a Supervisor / Manager approves it. The row shows “waiting for approval” meanwhile, and a department has at most one waiting proposal per year. The head may Update or Cancel it (a new head can take over the old head’s proposal). A department without a head can’t propose: ask your Admin to choose one. The Supervisor approves it (possibly for a smaller amount) or declines it with a note, and every officer of the department gets a bell notice.',
             tone: 'warning',
-            title: 'Big changes need sign-off',
+            title: 'Every budget is a proposal',
           },
         ],
       },
@@ -292,7 +325,7 @@ export const OFFICER_GUIDES = [
         title: 'Alerts',
         blocks: [
           {
-            p: 'When usage passes the alert % (or 100%), the company’s Accounting Officers and the department head get a bell notice. Going over budget never blocks an approval: the review page warns you first.',
+            p: 'When usage passes the alert % (or 100%), that department’s officers (its head is one of them) get a bell notice. Going over budget never blocks an approval: the review page warns you first.',
           },
         ],
       },
@@ -315,7 +348,7 @@ export const OFFICER_GUIDES = [
         title: 'The method',
         blocks: [
           {
-            p: 'ADVMS adds up each department’s approved spending per month (up to 24 finished months) and draws the straight line closest to those months (linear regression). The line is continued into the next months.',
+            p: 'ADVMS adds up each department’s approved spending per month (up to 24 finished months) and draws the straight line closest to those months (linear regression). The line is continued into the next months. Forecasts shows your departments only; the company-wide line is on the Supervisor’s page.',
           },
           {
             note: 'This is a statistics formula worked out in ADVMS, not the AI model yet. That’s why the menu says “Forecasts”.',
@@ -361,13 +394,13 @@ export const OFFICER_GUIDES = [
           {
             list: [
               'In Financial reports, click Generate report.',
-              'Pick Monthly, Quarterly or Department (a date range for one department), the period and the department.',
+              'Pick Monthly, Quarterly or Department (a date range), the period, and one of YOUR departments (the ones your Admin added you to).',
               'Choose what to include, check the “will be included” line, and Generate.',
             ],
             ordered: true,
           },
           {
-            p: 'The figures are frozen when the report is made: later approvals don’t change it. A monthly report for all departments is also made automatically on the 1st of every month. Company-wide monthly and quarterly reports then wait for a Supervisor’s sign-off: they either sign it off or send it back with a note, and you get a bell notice. A report sent back stays as it is; generate a new one once it’s fixed.',
+            p: 'The figures are frozen when the report is made: later approvals don’t change it. Your list shows only the reports of your departments. The company-wide monthly report is made automatically on the 1st of every month for the Supervisors, who sign it off; it isn’t in your list.',
           },
         ],
       },

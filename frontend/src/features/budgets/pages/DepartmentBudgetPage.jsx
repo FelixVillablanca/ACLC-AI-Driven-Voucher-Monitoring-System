@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Hourglass, History, PieChart, Plus, Settings2, SquarePen, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, History, Hourglass, Info, PieChart, Plus, Settings2, SquarePen, TriangleAlert } from 'lucide-react'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorState from '@/components/common/ErrorState'
@@ -26,8 +26,9 @@ const primaryBtn =
  * ONE DEPARTMENT'S BUDGET (/officer/budgets/:departmentId?year=; Framer kpJmhDxKE), 2026-11-27. ?edit=1 opens Edit
  * allocation (Framer MGf9CXv2s), ?allocate=1 sets a first budget for the year.
  * Real data only. Code differs from the frame: the "✦ AI forecast" box is a Change history list (no forecasting
- * model yet); a change waiting for Supervisor sign-off shows as an amber box (with Cancel for the officer who
- * asked); the monthly chart shows approved spending, with this month's vouchers in review on top in amber.
+ * model yet); the department's waiting proposal (a new budget or a change, 2026-11-29) shows as an amber box with
+ * Update / Cancel for its members (?proposal=1 opens Update); the monthly chart shows approved spending, with this
+ * month's vouchers in review on top in amber. Only the department's own officers can open it.
  */
 export default function DepartmentBudgetPage() {
   const { departmentId } = useParams()
@@ -73,7 +74,11 @@ export default function DepartmentBudgetPage() {
     setCancelling({ busy: true, error: null })
     try {
       await cancelBudgetRequest(d.request.id)
-      toast.success('Your change request was cancelled. The budget stays as it is.')
+      toast.success(
+        d.request.kind === 'allocate'
+          ? 'The proposal was cancelled. There is still no budget.'
+          : 'The proposal was cancelled. The budget stays as it is.',
+      )
       setCancelling(null)
       announceBudgetsChanged()
     } catch (error) {
@@ -90,7 +95,9 @@ export default function DepartmentBudgetPage() {
         <div className="rounded-xl border bg-card">
           <ErrorState
             title={missing ? 'Department not found' : "Couldn't load this budget"}
-            message={missing ? 'It isn’t a department of the company you’re working in. Pick one from Budgets.' : state.error.message}
+            message={
+              missing ? 'It isn’t one of your departments in the company you’re working in. Pick one from Budgets.' : state.error.message
+            }
             requestId={missing ? undefined : state.error.requestId}
             onRetry={missing ? undefined : () => setAttempt((n) => n + 1)}
           />
@@ -114,19 +121,25 @@ export default function DepartmentBudgetPage() {
             )}
           </p>
         </div>
-        {b && (
+        {b && d.can_propose && (
           <div className="flex flex-wrap items-center gap-2.5">
-            <button type="button" onClick={() => setParam('edit', '1')} disabled={Boolean(d.request)} className={outlineBtn}>
+            <button
+              type="button"
+              onClick={() => setParam('edit', '1')}
+              disabled={Boolean(d.request)}
+              title={d.request ? 'A proposal is already waiting: update that one instead' : undefined}
+              className={outlineBtn}
+            >
               <Settings2 className="size-4" aria-hidden="true" /> Alert at {pctText(b.alert_pct)}
             </button>
             <button
               type="button"
               onClick={() => setParam('edit', '1')}
               disabled={Boolean(d.request)}
-              title={d.request ? 'A change is already waiting for sign-off' : undefined}
+              title={d.request ? 'A proposal is already waiting: update that one instead' : undefined}
               className={primaryBtn}
             >
-              <SquarePen className="size-4" aria-hidden="true" /> Edit allocation
+              <SquarePen className="size-4" aria-hidden="true" /> Propose a change
             </button>
           </div>
         )}
@@ -134,20 +147,35 @@ export default function DepartmentBudgetPage() {
 
       {status === 'loading' && <Skeleton />}
 
+      {/* only the department head proposes (2026-11-29): everyone else on the team sees why there are no buttons */}
+      {d?.propose_note && (
+        <p className="text-caption flex items-start gap-2 rounded-xl border bg-muted px-4 py-3 text-foreground">
+          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {d.propose_note}
+        </p>
+      )}
+
+      {d?.request && (
+        <RequestBox r={d.request} onRevise={() => setParam('proposal', '1')} onCancel={() => setCancelling({ busy: false, error: null })} />
+      )}
+
       {d && !b && (
         <div className="rounded-xl border bg-card">
           <EmptyState
             icon={PieChart}
             title={`No ${d.label} budget for ${d.department.name}`}
             description={
-              d.department.is_active
-                ? 'Set a yearly budget so Accounting can see how much is used and get alerts before it runs out.'
-                : 'This department is inactive, so it can’t get a new budget.'
+              !d.department.is_active
+                ? 'This department is inactive, so it can’t get a new budget.'
+                : d.request
+                  ? 'A proposal is waiting for a Supervisor / Manager. The budget starts once they approve it.'
+                  : 'Propose a yearly budget so the team can see how much is used and get alerts before it runs out. A Supervisor / Manager approves it.'
             }
             action={
-              d.department.is_active && (
+              d.can_propose &&
+              !d.request && (
                 <button type="button" onClick={() => setParam('allocate', '1')} className={primaryBtn}>
-                  <Plus className="size-4" aria-hidden="true" /> Allocate budget
+                  <Plus className="size-4" aria-hidden="true" /> Propose a budget
                 </button>
               )
             }
@@ -155,12 +183,7 @@ export default function DepartmentBudgetPage() {
         </div>
       )}
 
-      {b && (
-        <>
-          {d.request && <RequestBox r={d.request} onCancel={() => setCancelling({ busy: false, error: null })} />}
-          <Numbers d={d} />
-        </>
-      )}
+      {b && <Numbers d={d} />}
 
       {d && (
         <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
@@ -181,12 +204,24 @@ export default function DepartmentBudgetPage() {
             budget={b}
             year={d.fiscal_year}
             yearLabel={d.label}
-            signoffAbove={d.signoff_above}
             onClose={() => setParam('edit', null)}
             onSaved={() => setParam('edit', null)}
           />
         )}
-        {d && !b && params.get('allocate') === '1' && d.department.is_active && (
+        {d?.request?.can_edit && params.get('proposal') === '1' && (
+          <BudgetFormModal
+            key="revise"
+            mode="revise"
+            department={d.department}
+            budget={b}
+            proposal={d.request}
+            year={d.fiscal_year}
+            yearLabel={d.label}
+            onClose={() => setParam('proposal', null)}
+            onSaved={() => setParam('proposal', null)}
+          />
+        )}
+        {d && !b && params.get('allocate') === '1' && d.can_propose && !d.request && (
           <BudgetFormModal
             key="allocate"
             mode="create"
@@ -194,7 +229,6 @@ export default function DepartmentBudgetPage() {
             departments={[d.department]}
             year={d.fiscal_year}
             yearLabel={d.label}
-            signoffAbove={d.signoff_above}
             onClose={() => setParam('allocate', null)}
             onSaved={() => setParam('allocate', null)}
           />
@@ -202,9 +236,13 @@ export default function DepartmentBudgetPage() {
         {cancelling && d?.request && (
           <ConfirmDialog
             key="cancel"
-            title="Cancel your change request?"
-            description={`The ${d.label} budget stays ${formatMoney(d.request.current_budget)}. The Supervisor won't be asked any more.`}
-            confirmLabel="Cancel request"
+            title="Cancel this budget proposal?"
+            description={
+              d.request.kind === 'allocate'
+                ? `${d.department.name} still has no ${d.label} budget. The Supervisor won't be asked any more.`
+                : `The ${d.label} budget stays ${formatMoney(d.request.current_budget)}. The Supervisor won't be asked any more.`
+            }
+            confirmLabel="Cancel proposal"
             cancelLabel="Keep it"
             tone="danger"
             busy={cancelling.busy}
@@ -282,26 +320,36 @@ function Figure({ label, value, hint, danger }) {
   )
 }
 
-function RequestBox({ r, onCancel }) {
+/** The department's waiting proposal (a new budget or a change); the department head may update or cancel it (2026-11-29). */
+function RequestBox({ r, onRevise, onCancel }) {
+  const isNew = r.kind === 'allocate'
   return (
     <div className="flex flex-wrap items-start gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3" role="status">
       <Hourglass className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-body-strong">
-          Change waiting for Supervisor sign-off: {formatMoney(r.current_budget)} → {formatMoney(r.requested_budget)}
-          {r.requested_alert_pct !== r.current_alert_pct
-            ? ` · alert ${pctText(r.current_alert_pct)} → ${pctText(r.requested_alert_pct)}`
-            : ''}
+          {isNew
+            ? `New budget waiting for a Supervisor's approval: ${formatMoney(r.requested_budget)} · alert at ${pctText(r.requested_alert_pct)}`
+            : `Change waiting for a Supervisor's approval: ${formatMoney(r.current_budget)} → ${formatMoney(r.requested_budget)}${
+                r.requested_alert_pct !== r.current_alert_pct
+                  ? ` · alert ${pctText(r.current_alert_pct)} → ${pctText(r.requested_alert_pct)}`
+                  : ''
+              }`}
         </p>
         <p className="text-caption">
-          Asked by {r.mine ? 'you' : (r.requested_by ?? 'an officer')} {r.created_at ? formatTimeAgo(r.created_at) : ''} · “{r.reason}”.
+          Proposed by {r.mine ? 'you' : (r.requested_by ?? 'an officer')} {r.created_at ? formatTimeAgo(r.created_at) : ''} · “{r.reason}”.
           Nothing changes until it’s approved.
         </p>
       </div>
-      {r.mine && (
-        <button type="button" onClick={onCancel} className={cn(outlineBtn, 'h-8 px-3')}>
-          Cancel request
-        </button>
+      {r.can_edit && (
+        <div className="flex gap-2">
+          <button type="button" onClick={onRevise} className={cn(outlineBtn, 'h-8 px-3')}>
+            Update
+          </button>
+          <button type="button" onClick={onCancel} className={cn(outlineBtn, 'h-8 px-3')}>
+            Cancel proposal
+          </button>
+        </div>
       )}
     </div>
   )

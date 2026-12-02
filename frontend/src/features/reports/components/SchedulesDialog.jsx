@@ -4,7 +4,7 @@ import { formatDate } from '@/lib/formatters'
 
 /**
  * "⟳ Schedules" (Framer ARxG8Aa6F header): what runs by itself (user decision 2026-11-27). Read-only: one automatic
- * report a month; quarterly and department reports are made with "Generate report".
+ * company-wide report a month, for the Supervisors (officers report on their own departments since 2026-11-29).
  */
 export default function SchedulesDialog({ next, ai, onClose }) {
   return (
@@ -26,8 +26,8 @@ export default function SchedulesDialog({ next, ai, onClose }) {
           </div>
         </div>
         <p className="text-caption">
-          Every Accounting Officer of this company gets a bell notice when it’s ready. Quarterly and department reports are made with
-          “Generate report”.
+          It covers the whole company, so it goes to the Supervisors / Managers for their sign-off and doesn’t appear in your list. Use
+          “Generate report” for monthly, quarterly or date-range reports of your departments.
         </p>
       </div>
       <div className="flex justify-end border-t bg-muted px-6 py-3.5">

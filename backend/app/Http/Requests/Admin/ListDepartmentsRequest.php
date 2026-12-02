@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * GET /api/v1/admin/departments
- *   ?filter[view]=active|inactive|no_head   (none = All)
+ *   ?filter[view]=active|inactive|no_head|no_officers   (none = All)
  *   ?search=fin                              name, code or the head's name
  *   ?sort=name|name_desc|people|newest
  *   ?page=2&per_page=20

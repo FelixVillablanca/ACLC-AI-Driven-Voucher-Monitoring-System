@@ -36,6 +36,7 @@ class ClerkPayeesTest extends TestCase
     {
         parent::setUp();
         $this->apex = Company::factory()->create(['name' => 'Apex Holdings Inc.']);
+        $this->withBanks($this->apex, 'BDO'); // the company's bank list (2026-11-29)
         $this->north = Company::factory()->create(['name' => 'Northfield']);
         $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id]);
         $this->other = User::factory()->create(['first_name' => 'Juan', 'last_name' => 'Cruz', 'company_id' => $this->apex->id]);

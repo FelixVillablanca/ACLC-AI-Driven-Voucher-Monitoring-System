@@ -29,14 +29,22 @@ class ClerkDraftsTest extends TestCase
 
     private int $payeeType;
 
+    private int $department;
+
+    private User $reviewer;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->apex = Company::factory()->create(['name' => 'Apex Holdings Inc.']);
-        // the clerk's own department: new drafts start with it (a department is required on submit since 2026-11-29)
-        $dept = Department::factory()->for($this->apex)->create(['name' => 'Training']);
-        $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id, 'department_id' => $dept->id]);
+        // a department is required on submit (2026-11-29); clerks have none of their own, so drafts name it
+        $this->department = Department::factory()->for($this->apex)->create(['name' => 'Training'])->id;
+        $this->clerk = User::factory()->create(['first_name' => 'Maria', 'last_name' => 'Lopez', 'company_id' => $this->apex->id]);
         $this->clerk->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        // someone on the department's team, so its vouchers can be submitted (department teams, 2026-11-29)
+        $this->reviewer = User::factory()->officer()->create(['first_name' => 'Team', 'company_id' => $this->apex->id]);
+        $this->reviewer->accessibleCompanies()->attach($this->apex->id, ['granted_status' => 'accepted']);
+        $this->onTeam($this->reviewer, $this->department);
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Training'])->id;
         $this->payeeType = PayeeType::create(['company_id' => $this->apex->id, 'name' => 'Supplier'])->id;
     }
@@ -48,7 +56,7 @@ class ClerkDraftsTest extends TestCase
 
     private function draft(array $values = []): int
     {
-        return $this->api('POST', '/vouchers', array_merge(['category_id' => $this->category, 'payment_method' => 'cash', 'line_items' => []], $values))
+        return $this->api('POST', '/vouchers', array_merge(['category_id' => $this->category, 'department_id' => $this->department, 'payment_method' => 'cash', 'line_items' => []], $values))
             ->assertCreated()->json('data.id');
     }
 

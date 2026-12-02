@@ -11,6 +11,7 @@ use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Approvals\Support\ReviewOptions;
 use App\Domain\Budgets\Queries\BudgetBoard;
 use App\Domain\Platform\SystemSettings;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\Support\VoucherPdf;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Http\Controllers\Controller;
@@ -62,6 +63,9 @@ class OfficerReviewController extends Controller
                 'today' => $this->mine($request)->today(),
                 'sla_hours' => $this->route->slaHours(),
                 'budget_alerts' => (new BudgetBoard($company, $request->user()))->alertCount(),
+                // the teams whose vouchers come to this officer here (none = an empty queue that says why)
+                'departments' => DB::table('departments')->where('company_id', $company->id)
+                    ->whereIn('id', DepartmentTeam::departmentIdsOf($request->user()) ?: [0])->orderBy('name')->pluck('name')->all(),
             ];
         })]);
     }
@@ -71,7 +75,9 @@ class OfficerReviewController extends Controller
         $company = $request->attributes->get('company');
 
         return response()->json(['data' => [
-            'departments' => DB::table('departments')->where('company_id', $company->id)->orderBy('name')->get(['id', 'name']),
+            // the queue's department filter: only the officer's own teams (2026-11-29)
+            'departments' => DB::table('departments')->where('company_id', $company->id)
+                ->whereIn('id', DepartmentTeam::departmentIdsOf($request->user()) ?: [0])->orderBy('name')->get(['id', 'name']),
             'needs_changes' => collect(ReviewOptions::NEEDS_CHANGES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'reject_reasons' => collect(ReviewOptions::REJECT_REASONS)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
             'high_value_threshold' => $this->route->threshold(),
@@ -268,7 +274,7 @@ class OfficerReviewController extends Controller
 
     private function flags(Request $request): FlaggedVouchers
     {
-        return new FlaggedVouchers($request->attributes->get('company'), app(RuleBasedAnomalyCheck::class), app(SystemSettings::class));
+        return new FlaggedVouchers($request->attributes->get('company'), app(RuleBasedAnomalyCheck::class), app(SystemSettings::class), $request->user());
     }
 
     /** The voucher after a decision, for the screen (status, number, next one to review). */
@@ -298,11 +304,16 @@ class OfficerReviewController extends Controller
         return ['id' => $v->id, 'voucher_number' => $v->voucher_number, 'status' => $v->status, 'next_id' => $this->queue($request)->nextId()];
     }
 
-    /** A voucher of this company that has been submitted at least once (drafts stay private to the clerk). */
+    /**
+     * A voucher of this company that has been submitted at least once (drafts stay private to the clerk), of one of
+     * the officer's departments (2026-11-29): another department's voucher answers 404, like another company's.
+     */
     private function find(Request $request, int $id): Voucher
     {
-        return Voucher::query()->where('company_id', $request->attributes->get('company')->id)
-            ->where('status', '!=', S::Draft->value)
+        $q = Voucher::query()->where('company_id', $request->attributes->get('company')->id)
+            ->where('status', '!=', S::Draft->value);
+
+        return DepartmentTeam::scopeVouchers($q, $request->user())
             ->with(['category:id,name', 'latestReturn.approver:id,first_name,last_name'])->findOrFail($id);
     }
 

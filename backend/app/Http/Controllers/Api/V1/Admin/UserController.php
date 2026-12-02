@@ -17,6 +17,7 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateCompanyUserRequest;
 use App\Http\Resources\Admin\CompanyUserResource;
 use App\Http\Resources\UserResource;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -45,7 +46,7 @@ class UserController extends Controller
         $data = [...$request->validated(), 'email' => $request->email()];
         $user = $createUser->handle($data, $request->user(), $request->ip(), $request->userAgent());
 
-        return UserResource::make($user->load(['company', 'department', 'accessibleCompanies']))
+        return UserResource::make($user->load(['company', ...User::departmentsList(), 'accessibleCompanies']))
             ->response()
             ->setStatusCode(201);
     }
@@ -96,7 +97,7 @@ class UserController extends Controller
         $directory = $this->directory($request);
         $result = $update->handle(
             $directory->find($user),
-            $request->safe()->only(['first_name', 'last_name', 'role', 'department_id']),
+            $request->safe()->only(['first_name', 'last_name', 'role']),
             $request->validated('updated_at'),
             $request->user(),
             $request->ip(),

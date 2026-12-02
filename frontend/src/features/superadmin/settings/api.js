@@ -1,4 +1,4 @@
-import { apiClient } from '@/lib/apiClient'
+import { apiClient, BACKGROUND } from '@/lib/apiClient'
 
 /**
  * The Global settings page (Framer tsrXCiWWw).
@@ -37,4 +37,19 @@ export async function listSettingsHistory({ group, page = 1 } = {}) {
     params: { group: group || undefined, page },
   })
   return { items: data.data, meta: data.meta }
+}
+
+/**
+ * AI models (Phase 5, 2026-11-30; Framer BfnusLHkd): ML service, models per company, last 30 days' checks,
+ * "Test on last 30 days" per sensitivity, retrain state. Counts only.
+ */
+export async function getAiOverview({ background = false } = {}) {
+  const { data } = await apiClient.get('/superadmin/ai', background ? BACKGROUND : undefined)
+  return data.data
+}
+
+/** "Retrain now": 202 + the fresh overview. 409 ML_NOT_CONFIGURED / RETRAIN_IN_PROGRESS. */
+export async function retrainAiModels() {
+  const { data } = await apiClient.post('/superadmin/ai/retrain')
+  return data.data
 }

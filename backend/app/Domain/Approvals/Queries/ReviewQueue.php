@@ -4,6 +4,7 @@ namespace App\Domain\Approvals\Queries;
 
 use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Budgets\Support\FiscalYear;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\Company;
 use App\Models\User;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\DB;
  * Views (tabs): all · ai_flagged · high_value (≥ threshold) · near_sla (waited ≥ 75% of the review SLA) ·
  * resubmitted (came back after a return). Filters: department, amount range, search (number, payee, clerk).
  * "Waiting since" = submitted_at, which a resubmit moves, so a fixed voucher starts a new wait.
+ * Since 2026-11-29 an officer's queue holds only the vouchers of the departments they're a member of (DepartmentTeam).
  *
  * LEVEL 2 (2026-11-27, the Supervisor's Approval queue, Framer RRXP4iCfd): `step: 2` reads `under_review` vouchers
  * instead; views ai_flagged + high_value; each row also carries who approved Level 1 and when (= waiting since).
@@ -33,8 +35,11 @@ class ReviewQueue
 
     public function base(): Builder
     {
-        return Voucher::query()->where('vouchers.company_id', $this->company->id)
+        $q = Voucher::query()->where('vouchers.company_id', $this->company->id)
             ->where('vouchers.status', $this->step === 2 ? S::UnderReview->value : S::Pending->value);
+
+        // Level 1 = the officer's own department teams only (2026-11-29); the Supervisor sees the whole company
+        return $this->step === 1 ? DepartmentTeam::scopeVouchers($q, $this->officer) : $q;
     }
 
     /** The latest Level 1 approval of each voucher (who + when), for the Level 2 rows. */

@@ -7,6 +7,13 @@ export const announceForecastsChanged = () => window.dispatchEvent(new Event(FOR
 
 export const MONTH_CHOICES = [1, 2, 3]
 
+/**
+ * Who made the stored forecast (Phase 5, 2026-11-30): 'model' = the ML service's Linear Regression (scikit-learn),
+ * 'linear_trend' = ADVMS itself with the same formulas, while the ML service is off.
+ */
+export const isAiForecast = (method) => method === 'model'
+export const methodText = (method) => (isAiForecast(method) ? 'AI forecast (Linear Regression)' : 'Linear trend')
+
 export const forecastPath = (departmentId, months) =>
   `${PATHS.OFFICER_FORECASTS}/${departmentId}${months && months !== 3 ? `?months=${months}` : ''}`
 

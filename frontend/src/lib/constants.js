@@ -99,6 +99,7 @@ export const PATHS = Object.freeze({
   OFFICER_FORECASTS: '/officer/forecasts', // /officer/forecasts/:departmentId = one department's forecast (2026-11-27)
   OFFICER_BUDGETS: '/officer/budgets', // /officer/budgets/:departmentId = one department's yearly budget (2026-11-27)
   OFFICER_CHEQUES: '/officer/cheques', // the company's cheque register, read-only (2026-11-29)
+  OFFICER_ACTIVITY: '/officer/activity', // ?department={id}: one of my departments' audit log (2026-11-29)
   OFFICER_NOTIFICATIONS: '/officer/notifications',
   OFFICER_PROFILE: '/officer/profile',
   OFFICER_CHANGE_PASSWORD: '/officer/change-password',
@@ -114,6 +115,7 @@ export const PATHS = Object.freeze({
   SUPERVISOR_FLAGGED: '/supervisor/flagged', // /supervisor/flagged/:id = investigate one flag (Framer ESBUdF0jl / lFqUUsfzi)
   SUPERVISOR_HELP: '/supervisor/help', // /supervisor/help/:slug = one guide (Framer cR3NPU8IK / mZNmzhDdX, 2026-11-27)
   SUPERVISOR_CHEQUES: '/supervisor/cheques', // the company's cheque register, read-only (2026-11-29)
+  SUPERVISOR_CHEQUES_TO_ISSUE: '/supervisor/cheques/to-issue', // approved cheque vouchers waiting for a cheque number (2026-11-29)
   SUPERVISOR_NOTIFICATIONS: '/supervisor/notifications',
   SUPERVISOR_PROFILE: '/supervisor/profile',
   SUPERVISOR_CHANGE_PASSWORD: '/supervisor/change-password',

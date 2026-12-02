@@ -87,8 +87,8 @@ class AuditCatalog
         'department_updated' => ['label' => 'Department changed', 'group' => 'settings', 'tone' => 'primary'],
         'department_deactivated' => ['label' => 'Department deactivated', 'group' => 'settings', 'tone' => 'warning', 'sensitive' => true],
         'department_reactivated' => ['label' => 'Department reactivated', 'group' => 'settings', 'tone' => 'success'],
-        'department_members_added' => ['label' => 'People added to a department', 'group' => 'users', 'tone' => 'primary'],
-        'department_member_removed' => ['label' => 'Person removed from a department', 'group' => 'users', 'tone' => 'warning'],
+        'department_members_added' => ['label' => 'Officers added to a department', 'group' => 'users', 'tone' => 'primary'],
+        'department_member_removed' => ['label' => 'Officer removed from a department', 'group' => 'users', 'tone' => 'warning'],
         'department_head_changed' => ['label' => 'Department head changed', 'group' => 'users', 'tone' => 'primary', 'sensitive' => true],
         'company_created' => ['label' => 'Company added', 'group' => 'settings', 'tone' => 'success', 'sensitive' => true],
         'admin_assigned' => ['label' => 'Admin given a company', 'group' => 'users', 'tone' => 'primary', 'sensitive' => true],
@@ -114,11 +114,16 @@ class AuditCatalog
         'voucher_rejected' => ['label' => 'Voucher rejected', 'group' => 'vouchers', 'tone' => 'danger'],
         'voucher_returned' => ['label' => 'Voucher returned', 'group' => 'vouchers', 'tone' => 'warning'],
         'voucher_flagged' => ['label' => 'Flagged by the automatic check', 'group' => 'vouchers', 'tone' => 'warning'],
+        'ai_retrain_requested' => ['label' => 'AI retraining started', 'group' => 'settings', 'tone' => 'primary'], // Super Admin "Retrain now"
+        'ai_model_trained' => ['label' => 'AI model trained', 'group' => 'vouchers', 'tone' => 'primary'], // Phase 5, by the system
         'voucher_flag_cleared' => ['label' => 'Flag cleared (false alarm)', 'group' => 'vouchers', 'tone' => 'primary'],
         // Budgets (2026-11-27): the Accounting Officer's yearly department budgets
         'budget_allocated' => ['label' => 'Budget allocated', 'group' => 'vouchers', 'tone' => 'success'],
         'budget_updated' => ['label' => 'Budget changed', 'group' => 'vouchers', 'tone' => 'warning', 'sensitive' => true],
-        'budget_change_requested' => ['label' => 'Budget change sent for sign-off', 'group' => 'vouchers', 'tone' => 'warning'],
+        'budget_change_requested' => ['label' => 'Budget change proposed', 'group' => 'vouchers', 'tone' => 'warning'],
+        // departments = officer teams (2026-11-29): every budget is a proposal a Supervisor approves
+        'budget_proposed' => ['label' => 'New budget proposed', 'group' => 'vouchers', 'tone' => 'warning'],
+        'budget_proposal_updated' => ['label' => 'Budget proposal updated', 'group' => 'vouchers', 'tone' => 'warning'],
         'report_generated' => ['label' => 'Financial report generated', 'group' => 'vouchers', 'tone' => 'success'],
         'report_summary_requested' => ['label' => 'Report summary requested', 'group' => 'vouchers', 'tone' => 'neutral'],
         'report_signed_off' => ['label' => 'Financial report signed off', 'group' => 'vouchers', 'tone' => 'success'],
@@ -126,7 +131,7 @@ class AuditCatalog
         'report_downloaded' => ['label' => 'Financial report downloaded', 'group' => 'vouchers', 'tone' => 'neutral'],
         'forecasts_exported' => ['label' => 'Forecast exported', 'group' => 'vouchers', 'tone' => 'neutral'],
         'decisions_exported' => ['label' => 'Decision history exported', 'group' => 'vouchers', 'tone' => 'neutral'],
-        'budget_change_cancelled' => ['label' => 'Budget change request cancelled', 'group' => 'vouchers', 'tone' => 'neutral'],
+        'budget_change_cancelled' => ['label' => 'Budget proposal cancelled', 'group' => 'vouchers', 'tone' => 'neutral'],
         'budget_change_approved' => ['label' => 'Budget change approved', 'group' => 'vouchers', 'tone' => 'success'],
         'budget_change_declined' => ['label' => 'Budget change declined', 'group' => 'vouchers', 'tone' => 'danger'],
         'voucher_cancelled' => ['label' => 'Voucher cancelled', 'group' => 'vouchers', 'tone' => 'neutral'],

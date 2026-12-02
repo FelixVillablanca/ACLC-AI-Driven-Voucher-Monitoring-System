@@ -20,6 +20,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
  * FISCAL YEAR (budgets are yearly since 2026-11-27) and links to the Budgets pages; the
  * "✦ AI forecast" card is "Approved so far this month" (no forecasting model yet, so no prediction is shown);
  * "AI-flagged" is "Flagged" (the automatic check is rule-based for now).
+ * Since 2026-11-29 the queue, budgets and spending cover only MY departments (the teams I'm on).
  */
 export default function OfficerDashboardPage() {
   usePageTitle('Dashboard')
@@ -287,9 +288,9 @@ function BudgetHealth({ budgets }) {
       </div>
       {rows.length === 0 ? (
         <p className="text-caption">
-          No department budgets for {budgets.label} yet.{' '}
+          No {budgets.label} budgets for your departments yet.{' '}
           <Link to={`${PATHS.OFFICER_BUDGETS}?allocate=1`} className="text-primary hover:underline">
-            Allocate one
+            Propose one
           </Link>
         </p>
       ) : (
@@ -342,7 +343,7 @@ function SpendCard({ spend }) {
   return (
     <section className="flex flex-col gap-1.5 rounded-xl bg-primary-dark p-4" aria-labelledby="dash-spend">
       <p id="dash-spend" className="text-caption text-on-dark-muted">
-        Approved so far · {spend.month}
+        Approved so far in your departments · {spend.month}
       </p>
       <p className="text-stat-value text-white tabular-nums">{formatMoney(spend.approved_amount)}</p>
       <p className="text-caption text-on-dark-muted">

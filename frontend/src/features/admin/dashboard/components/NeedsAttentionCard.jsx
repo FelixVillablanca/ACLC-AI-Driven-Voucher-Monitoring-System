@@ -29,7 +29,10 @@ export default function NeedsAttentionCard({ items }) {
               {/* chart-4 = the amber dot from the design */}
               <span
                 aria-hidden="true"
-                className={cn('mt-1.5 size-2 shrink-0 rounded-full', row.tone === 'warning' ? 'bg-chart-4' : 'bg-primary')}
+                className={cn(
+                  'mt-1.5 size-2 shrink-0 rounded-full',
+                  row.tone === 'danger' ? 'bg-danger' : row.tone === 'warning' ? 'bg-chart-4' : 'bg-primary',
+                )}
               />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <p className="text-body-strong">{row.text}</p>

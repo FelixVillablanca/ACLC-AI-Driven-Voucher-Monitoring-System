@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { FileBarChart } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
+import { FileBarChart, Plus } from 'lucide-react'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorState from '@/components/common/ErrorState'
 import Pill from '@/components/common/Pill'
 import { inputClass } from '@/components/common/FieldShell'
 import { compactMoney } from '@/features/budgets'
-import { changeText, SUMMARY_STATUS } from '@/features/reports'
+import { changeText, GenerateReportModal, SUMMARY_STATUS } from '@/features/reports'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { PATHS } from '@/lib/constants'
 import { formatDate, formatMoney, plural } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/useCompanyStore'
-import { listSupervisorReports } from '../api'
+import { generateCompanyReport, listSupervisorReports, previewCompanyReport } from '../api'
 import Pager from '../components/Pager'
-import { shortName } from '../utils'
+import { primaryBtn, shortName } from '../utils'
 
 const TYPES = [
   { key: '', label: 'All' },
@@ -39,6 +40,8 @@ const SIGNOFFS = [
 export default function SupervisorReportsPage() {
   usePageTitle('Financial reports')
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const generating = params.get('generate') === '1' // "Generate company report" (2026-11-29)
   const companyId = useCompanyStore((s) => s.activeCompanyId)
   const type = TYPES.some((t) => t.key && t.key === params.get('type')) ? params.get('type') : ''
   const signoff = SIGNOFFS.some((t) => t.key && t.key === params.get('signoff')) ? params.get('signoff') : ''
@@ -73,7 +76,8 @@ export default function SupervisorReportsPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-page-title">Financial reports</h1>
           <p className="text-body text-muted-foreground">
-            Reports prepared by Accounting · with AI-written summaries{d ? ` · ${d.meta.company}` : ''}
+            Department reports from their officers, company reports from Supervisors · with AI-written summaries
+            {d ? ` · ${d.meta.company}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -85,6 +89,9 @@ export default function SupervisorReportsPage() {
             options={SIGNOFFS}
             onChange={(v) => setParam({ signoff: v, page: null })}
           />
+          <button type="button" onClick={() => setParam({ generate: '1' })} disabled={!d} className={primaryBtn}>
+            <Plus className="size-4" aria-hidden="true" /> Generate company report
+          </button>
         </div>
       </div>
 
@@ -201,6 +208,20 @@ export default function SupervisorReportsPage() {
           </div>
         )}
       </section>
+
+      <AnimatePresence>
+        {generating && d && (
+          <GenerateReportModal
+            key="generate"
+            companyWide
+            ai={d.meta.ai}
+            generate={generateCompanyReport}
+            preview={previewCompanyReport}
+            onClose={() => setParam({ generate: null })}
+            onCreated={(r) => navigate(`${PATHS.SUPERVISOR_REPORTS}/${r.id}`)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

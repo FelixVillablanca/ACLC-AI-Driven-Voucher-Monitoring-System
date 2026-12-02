@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Company;
+use App\Models\CompanyBank;
 use App\Models\Department;
 use App\Models\PayeeType;
 use App\Models\VoucherCategory;
@@ -99,6 +100,14 @@ class SampleCatalogSeeder extends Seeder
         ],
     ];
 
+    /** Real Philippine banks for the bank dropdowns (2026-11-29): name => short code */
+    private const BANKS = [
+        'BDO Unibank' => 'BDO',
+        'Bank of the Philippine Islands' => 'BPI',
+        'Metrobank' => 'MBTC',
+        'Land Bank of the Philippines' => 'LBP',
+    ];
+
     public function run(): void
     {
         if (app()->environment('production')) {
@@ -120,11 +129,22 @@ class SampleCatalogSeeder extends Seeder
                 'categories' => $this->categories($company, $lists['categories']),
                 'voucher types' => $this->named(VoucherType::class, $company, self::VOUCHER_TYPES),
                 'payee types' => $this->named(PayeeType::class, $company, self::PAYEE_TYPES),
+                'banks' => $this->banks($company),
             ]);
 
-            $this->command?->info(sprintf('  %s: added %d departments, %d categories, %d voucher types, %d payee types',
-                $companyName, $added['departments'], $added['categories'], $added['voucher types'], $added['payee types']));
+            $this->command?->info(sprintf('  %s: added %d departments, %d categories, %d voucher types, %d payee types, %d banks',
+                $companyName, $added['departments'], $added['categories'], $added['voucher types'], $added['payee types'], $added['banks']));
         }
+    }
+
+    private function banks(Company $company): int
+    {
+        $added = 0;
+        foreach (self::BANKS as $name => $code) {
+            $added += (int) CompanyBank::query()->firstOrCreate(['company_id' => $company->id, 'name' => $name], ['code' => $code])->wasRecentlyCreated;
+        }
+
+        return $added;
     }
 
     private function departments(Company $company, array $departments): int

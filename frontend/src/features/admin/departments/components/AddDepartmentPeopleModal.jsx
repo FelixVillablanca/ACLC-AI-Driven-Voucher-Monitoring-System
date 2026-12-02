@@ -6,17 +6,18 @@ import EmptyState from '@/components/common/EmptyState'
 import ErrorState from '@/components/common/ErrorState'
 import ModalShell from '@/components/common/ModalShell'
 import { useDebounce } from '@/hooks/useDebounce'
-import { ROLE_SHORT_LABELS } from '@/lib/constants'
 import { formatInitials, plural } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 import { addDepartmentPeople, listDepartmentCandidates } from '../api'
 import { announceDepartmentsChanged } from '../utils'
 
 /**
- * "Add people" to a department (side panel, user request 2026-11-28). Tick people to add them as members, and
- * optionally mark ONE of them as the head (a department has one head, and the head is always a member).
- *  - only active clerks / officers / supervisors of your company are listed; with none, there's nobody to add or head
- *  - someone in another department is MOVED here (shown as "In HR · moves here"); if they head it, HR loses its head
+ * "Add officers" to a department (side panel). Departments are officer TEAMS since 2026-11-29: the members
+ * receive and review the department's vouchers. Tick officers to add them, and optionally mark ONE as the head
+ * (a department has one head, and the head is always a member).
+ *  - only active Accounting Officers who can work in your company are listed (also officers of another company
+ *    with access to yours); with none, there's nobody to add or head
+ *  - an officer may be in several departments: nobody is moved (their other departments are shown as "Also in HR")
  *  - replacing the current head must be ticked to confirm
  * department: { id, name, head: { id, full_name } | null }. Render inside <AnimatePresence>.
  */
@@ -58,8 +59,6 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
 
   const head = headId ? picked.get(headId) : null
   const replacing = Boolean(head && department.head)
-  const moving = [...picked.values()].filter((p) => p.department)
-  const leavingHeads = moving.filter((p) => p.heads_department)
   const canSave = picked.size > 0 && (!replacing || replaceHead) && !busy
 
   const save = async () => {
@@ -68,7 +67,7 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
     try {
       const r = await addDepartmentPeople(department.id, { userIds: [...picked.keys()], headId, replaceHead })
       announceDepartmentsChanged()
-      toast.success(`${plural(r.added, 'person', 'people')} added to ${department.name}${r.head ? `. ${r.head} is its head now` : ''}.`)
+      toast.success(`${plural(r.added, 'officer', 'officers')} added to ${department.name}${r.head ? `. ${r.head} is its head now` : ''}.`)
       onClose()
     } catch (err) {
       setBusy(false)
@@ -82,8 +81,8 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
 
   return (
     <ModalShell
-      title={`Add people to ${department.name}`}
-      subtitle="Tick people to add them as members. Mark one as the head if you like: a department has one head."
+      title={`Add officers to ${department.name}`}
+      subtitle="Members receive this department’s vouchers to review and look after its budget. Mark one as the head if you like."
       width={620}
       onClose={onClose}
       keepOpenOnBackdrop={picked.size > 0}
@@ -100,7 +99,7 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, email or employee ID"
-              aria-label="Search people"
+              aria-label="Search officers"
               className="text-body h-10 w-full rounded-lg border bg-card pr-3 pl-9 outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50"
             />
           </div>
@@ -108,13 +107,13 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
 
         {list.status === 'loading' && (
           <div role="status" className="text-caption flex items-center gap-2 py-6">
-            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" /> Loading your company’s people…
+            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" /> Loading your company’s officers…
           </div>
         )}
 
         {list.status === 'error' && (
           <ErrorState
-            title="Couldn’t load the people"
+            title="Couldn’t load the officers"
             message={list.error?.message}
             onRetry={() => setAttempt((n) => n + 1)}
             className="p-4"
@@ -124,8 +123,8 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
         {noUsers && (
           <EmptyState
             icon={Users}
-            title="Your company has no active users yet"
-            description="Create users first. Then you can add them here and choose the department’s head."
+            title="Your company has no active Accounting Officers yet"
+            description="Only officers can be in a department. Create an Accounting Officer first, then add them here."
             className="p-6"
             action={
               <Link
@@ -141,12 +140,12 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
 
         {list.status === 'ready' && !noUsers && list.people.length === 0 && (
           <p className="text-caption py-4 text-center">
-            {debounced ? `Nobody matches “${debounced}”.` : `Everyone active in your company is already in ${department.name}.`}
+            {debounced ? `No officer matches “${debounced}”.` : `Every active officer is already in ${department.name}.`}
           </p>
         )}
 
         {list.status === 'ready' && list.people.length > 0 && (
-          <ul className="flex flex-col rounded-xl border" aria-label="People you can add">
+          <ul className="flex flex-col rounded-xl border" aria-label="Officers you can add">
             {list.people.map((p) => {
               const checked = picked.has(p.id)
               const isHead = headId === p.id
@@ -169,14 +168,9 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
                   <span className="min-w-0 flex-1">
                     <span className="text-body-strong block truncate">{p.full_name}</span>
                     <span className="text-caption block truncate">
-                      {ROLE_SHORT_LABELS[p.role] ?? p.role} · {p.email}
-                      {p.department && (
-                        <span className="text-warning">
-                          {' '}
-                          · In {p.department.name}
-                          {p.heads_department ? ' (its head)' : ''} · moves here
-                        </span>
-                      )}
+                      {p.email}
+                      {p.departments?.length > 0 &&
+                        ` · Also in ${p.departments.map((d) => d.name + (d.is_head ? ' (head)' : '')).join(', ')}`}
                     </span>
                   </span>
                   <button
@@ -196,13 +190,6 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
               )
             })}
           </ul>
-        )}
-
-        {leavingHeads.length > 0 && (
-          <p className="text-caption flex items-start gap-1.5 text-warning">
-            <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {leavingHeads.map((p) => `${p.department.name} will have no head after ${p.full_name} moves.`).join(' ')}
-          </p>
         )}
 
         {replacing && (
@@ -236,7 +223,7 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
         <p className="text-caption mr-auto">
           {picked.size === 0
             ? 'Nobody picked yet'
-            : `${plural(picked.size, 'person', 'people')} picked${moving.length ? ` · ${moving.length} moving from another department` : ''}${head ? ` · head: ${head.full_name}` : ''}`}
+            : `${plural(picked.size, 'officer', 'officers')} picked${head ? ` · head: ${head.full_name}` : ''}`}
         </p>
         <button
           type="button"
@@ -253,7 +240,7 @@ export default function AddDepartmentPeopleModal({ department, onClose }) {
           className="text-auth-button flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
         >
           {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {busy ? 'Adding…' : picked.size > 0 ? `Add ${plural(picked.size, 'person', 'people')}` : 'Add people'}
+          {busy ? 'Adding…' : picked.size > 0 ? `Add ${plural(picked.size, 'officer', 'officers')}` : 'Add officers'}
         </button>
       </div>
     </ModalShell>

@@ -165,6 +165,7 @@ class AccountSecurityTest extends TestCase
 
     public function test_background_refreshes_do_not_count_as_activity(): void
     {
+        $this->freezeTime(); // the "real click" compares to now(): a second ticking over mid-test made it flaky
         $owner = User::factory()->superAdmin()->create();
         $tenMinutesAgo = now()->subMinutes(10)->timestamp;
 

@@ -22,6 +22,6 @@ class DashboardController extends Controller
 
         // Sidebar + landing page in one: cached 30 s, cleared when a voucher of the company changes (LiveCounts)
         return response()->json(['data' => LiveCounts::forCompany('clerk-dashboard', $company->id, $clerk->id,
-            fn () => $summary->get($clerk->loadMissing('department:id,name'), $company))]);
+            fn () => $summary->get($clerk, $company))]);
     }
 }

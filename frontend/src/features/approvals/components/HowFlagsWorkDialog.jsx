@@ -16,11 +16,14 @@ export default function HowFlagsWorkDialog({ stats, onClose }) {
       onClose={onClose}
     >
       <div className="flex flex-col gap-3.5 overflow-y-auto px-6 py-5">
-        <p className="text-body">
-          Right after a clerk submits a voucher, ADVMS runs an automatic check. It is a set of plain rules for now; the AI model replaces
-          the score in a later update. Each signal adds to a score from 0 to 1:
-        </p>
+        <p className="text-body">Right after a clerk submits a voucher, ADVMS checks it. Each signal adds to a score from 0 to 1:</p>
         <ul className="text-body flex list-disc flex-col gap-1.5 pl-5">
+          <li>
+            <b>AI: unusual pattern</b> (once the company has 30+ past vouchers): a machine-learning model (Isolation Forest) learns what
+            this company’s vouchers normally look like (amounts per category, department and payee, how often a payee is paid, line items,
+            look-alike vouchers) and rates how unusual a new one is, e.g. “more unusual than 97% of past vouchers”. It learns again every
+            night. When it is active it replaces the two plain checks “Unusual amount” and “New payee” below (they are still shown).
+          </li>
           <li>
             <b>Unusual amount</b>: the total is 1.5× (medium) or 2× (high) the department’s average month for that category, over the last 6
             months.

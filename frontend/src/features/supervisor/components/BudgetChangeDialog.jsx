@@ -11,7 +11,8 @@ import { outlineBtn, primaryBtn } from '../utils'
 const CONFLICTS = ['REQUEST_ALREADY_DECIDED', 'BUDGET_CHANGED']
 
 /**
- * Sign off (or decline) one of Accounting's budget changes (Framer KHqkVA77a "Approve budget top-up"), 2026-11-27.
+ * Approve (or decline) a department's budget proposal (Framer KHqkVA77a "Approve budget top-up"), 2026-11-27; since
+ * 2026-11-29 every new budget (kind 'allocate': no current budget, the whole amount is new) and every change comes here.
  *   approve  current budget → after the change (with how much of it is used), the stored forecast when there is one,
  *            the officer's reason, "Approved top-up" (any amount up to what was asked; changes that lower the budget
  *            are approved as asked), optional remarks.
@@ -22,6 +23,8 @@ const CONFLICTS = ['REQUEST_ALREADY_DECIDED', 'BUDGET_CHANGED']
  */
 export default function BudgetChangeDialog({ request: r, initialMode = 'approve', onDone, onConflict, onClose }) {
   const [mode, setMode] = useState(initialMode)
+  // a NEW budget (2026-11-29): there's no budget yet, so "current" is ₱0 and the whole amount is the "top-up"
+  const isNew = r.kind === 'allocate'
   const change = toCentavos(r.change.replace('-', '')) * (r.change.startsWith('-') ? -1 : 1)
   const up = change > 0
   const [amount, setAmount] = useState(up ? moneyText(fromCentavos(change)) : '')
@@ -29,7 +32,7 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [fields, setFields] = useState({})
-  const moved = r.budget_now !== r.current_budget
+  const moved = !isNew && r.budget_now !== r.current_budget
   const blocked = r.mine || moved
 
   const typed = normalizeMoney(amount)
@@ -54,28 +57,31 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
 
   const approve = () => {
     if (up) {
-      if (!typed || toCentavos(typed) <= 0) return setFields({ approved_budget: 'Enter the top-up you approve, more than ₱0.00.' })
+      if (!typed || toCentavos(typed) <= 0)
+        return setFields({ approved_budget: `Enter the ${isNew ? 'budget' : 'top-up'} you approve, more than ₱0.00.` })
       if (toCentavos(typed) > change) return setFields({ approved_budget: `At most the ${formatMoney(fromCentavos(change))} asked for.` })
     }
     run(
       () => approveBudgetChange(r.id, fromCentavos(approvedCents), note.trim()),
-      `${r.department.name}: budget is now ${formatMoney(fromCentavos(approvedCents))}. Accounting was told.`,
+      `${r.department.name}: budget is now ${formatMoney(fromCentavos(approvedCents))}. The department's officers were told.`,
     )
   }
   const decline = () => {
-    if (note.trim().length < 3) return setFields({ note: 'Tell Accounting why you are declining this change.' })
-    run(() => declineBudgetChange(r.id, note.trim()), `${r.department.name}: change declined. Accounting was told.`)
+    if (note.trim().length < 3) return setFields({ note: 'Tell the department’s officers why you are declining it.' })
+    run(() => declineBudgetChange(r.id, note.trim()), `${r.department.name}: proposal declined. The department's officers were told.`)
   }
 
   const title =
     mode === 'decline'
-      ? `Decline budget change · ${r.department.name}`
-      : `Approve budget ${up ? 'top-up' : 'change'} · ${r.department.name}`
+      ? `Decline budget ${isNew ? 'proposal' : 'change'} · ${r.department.name}`
+      : isNew
+        ? `Approve new budget · ${r.department.name}`
+        : `Approve budget ${up ? 'top-up' : 'change'} · ${r.department.name}`
 
   return (
     <ModalShell
       title={title}
-      subtitle={`${r.fiscal_label} · asked by ${r.requested_by ?? 'Accounting'}`}
+      subtitle={`${r.fiscal_label} · proposed by ${r.requested_by ?? 'an officer of the department'}`}
       width={560}
       onClose={() => !busy && onClose()}
       keepOpenOnBackdrop={busy || !!note}
@@ -99,11 +105,15 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-0.5 rounded-lg border bg-muted px-3.5 py-3">
             <span className="text-caption">Current budget</span>
-            <span className="text-card-title tabular-nums">{formatMoney(r.current_budget)}</span>
-            <span className="text-caption">{pctText(r.used_pct)} used</span>
+            <span className="text-card-title tabular-nums">{isNew ? 'None yet' : formatMoney(r.current_budget)}</span>
+            <span className="text-caption">
+              {isNew ? `${formatMoney(r.used)} already approved this year` : `${pctText(r.used_pct)} used`}
+            </span>
           </div>
           <div className="flex flex-col gap-0.5 rounded-lg border border-primary/30 bg-primary-faint px-3.5 py-3">
-            <span className="text-caption">{mode === 'decline' ? 'Asked for' : up ? 'After top-up' : 'After the change'}</span>
+            <span className="text-caption">
+              {mode === 'decline' ? 'Proposed' : isNew ? 'New budget' : up ? 'After top-up' : 'After the change'}
+            </span>
             <span className="text-card-title tabular-nums">
               {mode === 'decline' ? formatMoney(r.requested_budget) : approvedCents ? formatMoney(fromCentavos(approvedCents)) : '—'}
             </span>
@@ -116,14 +126,14 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
             </span>
           </div>
         </div>
-        {r.requested_alert_pct !== r.current_alert_pct && (
+        {!isNew && r.requested_alert_pct !== r.current_alert_pct && (
           <p className="text-caption">
             The alert level also changes: {pctText(r.current_alert_pct)} → {pctText(r.requested_alert_pct)}.
           </p>
         )}
 
         <blockquote className="text-body rounded-lg border-l-4 border-primary/40 bg-muted px-3.5 py-2.5">
-          “{r.reason}”<span className="text-caption block">{r.requested_by ?? 'Accounting'}</span>
+          “{r.reason}”<span className="text-caption block">{r.requested_by ?? 'An officer of the department'}</span>
         </blockquote>
 
         {r.forecast && mode === 'approve' && <ForecastNote forecast={r.forecast} used={r.used} approvedCents={approvedCents} />}
@@ -131,9 +141,9 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
         {mode === 'approve' && up && (
           <Field
             id="topup-amount"
-            label="Approved top-up"
+            label={isNew ? 'Approved budget' : 'Approved top-up'}
             error={fields.approved_budget}
-            hint={`Up to ${formatMoney(fromCentavos(change))}, as asked.`}
+            hint={`Up to ${formatMoney(fromCentavos(change))}, as proposed. Alert at ${pctText(r.requested_alert_pct)}.`}
           >
             <div className="relative">
               <span className="text-body pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground">₱</span>
@@ -182,7 +192,7 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
             </button>
             <button type="button" disabled={busy || blocked} onClick={approve} className={primaryBtn}>
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-              {busy ? 'Approving…' : up ? 'Approve top-up' : 'Approve change'}
+              {busy ? 'Approving…' : isNew ? 'Approve budget' : up ? 'Approve top-up' : 'Approve change'}
             </button>
           </>
         ) : (
@@ -202,7 +212,7 @@ export default function BudgetChangeDialog({ request: r, initialMode = 'approve'
               className="text-auth-button flex h-[38px] items-center gap-1.5 rounded-lg bg-danger px-4 text-white outline-none hover:bg-danger/90 focus-visible:ring-3 focus-visible:ring-danger/30 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
-              {busy ? 'Declining…' : 'Decline change'}
+              {busy ? 'Declining…' : isNew ? 'Decline proposal' : 'Decline change'}
             </button>
           </>
         )}

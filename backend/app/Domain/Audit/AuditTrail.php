@@ -35,6 +35,9 @@ class AuditTrail
         $row = [
             'user_id' => $row['user_id'] ?? null,
             'company_id' => $row['company_id'] ?? null,
+            'department_id' => array_key_exists('department_id', $row)
+                ? $row['department_id']
+                : self::departmentOf($row['table_name'], $row['record_id'] ?? null),
             'action' => $row['action'],
             'table_name' => $row['table_name'],
             'record_id' => $row['record_id'] ?? null,
@@ -76,6 +79,29 @@ class AuditTrail
         }
 
         return hash_hmac('sha256', implode("\x1F", $parts), (string) config('app.key'));
+    }
+
+    /**
+     * Which department an entry is about (the department Activity page, 2026-11-29), worked out from the record so
+     * callers don't have to pass it. Kept OUT of the fingerprint, like the migration that added the column says.
+     */
+    public static function departmentOf(string $table, mixed $recordId): ?int
+    {
+        if (! $recordId) {
+            return null;
+        }
+
+        $id = match ($table) {
+            'departments' => $recordId,
+            'vouchers', 'budget_allocations', 'budget_change_requests', 'financial_reports', 'ai_forecasts' => DB::table($table)->where('id', $recordId)->value('department_id'),
+            'voucher_approvals' => DB::table('voucher_approvals')->join('vouchers', 'vouchers.id', '=', 'voucher_approvals.voucher_id')
+                ->where('voucher_approvals.id', $recordId)->value('vouchers.department_id'),
+            'cheques' => DB::table('cheques')->join('vouchers', 'vouchers.id', '=', 'cheques.voucher_id')
+                ->where('cheques.id', $recordId)->value('vouchers.department_id'),
+            default => null,
+        };
+
+        return $id === null ? null : (int) $id;
     }
 
     private static function json(mixed $value): ?string

@@ -36,12 +36,17 @@ class Notification extends Model
         ];
     }
 
-    /** The voucher it's about (the final-approval notice offers the payment PDF / Email the payee, 2026-11-28). */
+    /**
+     * The voucher it's about (the final-approval notice offers the payment PDF / Email the payee, 2026-11-28).
+     *
+     * @return BelongsTo<Voucher, $this>
+     */
     public function voucher(): BelongsTo
     {
         return $this->belongsTo(Voucher::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function recipient(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recipient_id');

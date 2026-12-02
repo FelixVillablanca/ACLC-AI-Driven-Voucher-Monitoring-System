@@ -24,8 +24,8 @@ class ApprovalRulesController extends Controller
             // user decision 2026-11-28: every voucher needs the Supervisor's final approval (the threshold and the
             // AI-flagged rule only label vouchers now)
             'every_voucher_to_supervisor' => true,
-            // budget changes bigger than this wait for a Supervisor's sign-off (the Supervisor's help guides, 2026-11-27)
-            'budget_signoff_above' => (string) $settings->value(SystemSettings::BUDGET_CHANGE_SIGNOFF_ABOVE),
+            // departments = officer teams (2026-11-29): every new budget and every change waits for a Supervisor
+            'every_budget_to_supervisor' => true,
             'submitting_live' => true,
             // Accounting Officers review since 2026-11-26; the Supervisor's step 2 screens come next
             'reviewing_live' => true,

@@ -49,10 +49,11 @@ class CompanyUserDirectory
         if ($role) {
             $query->where('role', $role);
         }
+        // department = officer membership (department_members, 2026-11-29); "none" = officers in no department
         if ($department === 'none') {
-            $query->whereNull('department_id');
+            $query->where('role', 'accounting_officer')->whereDoesntHave('departments');
         } elseif ($department) {
-            $query->where('department_id', (int) $department);
+            $query->whereHas('departments', fn ($q) => $q->where('departments.id', (int) $department));
         }
 
         return $query;
@@ -60,7 +61,7 @@ class CompanyUserDirectory
 
     public function withRowData(Builder $query): Builder
     {
-        return $query->with(['department:id,name,code,is_active']);
+        return $query->with(User::departmentsList());
     }
 
     public function sort(Builder $query, ?string $sort): Builder
@@ -91,7 +92,8 @@ class CompanyUserDirectory
             'active' => $count(fn ($q) => $q->withAccountStatus('active')),
             'pending' => $count(fn ($q) => $q->withAccountStatus('pending')),
             'inactive' => $count(fn ($q) => $q->withAccountStatus('inactive')),
-            'without_department' => $count(fn ($q) => $q->where('is_active', true)->whereNull('department_id')),
+            // active officers in no department: they receive no vouchers to review
+            'without_department' => $count(fn ($q) => $q->where('is_active', true)->where('role', 'accounting_officer')->whereDoesntHave('departments')),
             'by_role' => collect(self::ROLES)->mapWithKeys(fn ($r) => [$r => $count(fn ($q) => $q->where('role', $r))])->all(),
         ];
     }

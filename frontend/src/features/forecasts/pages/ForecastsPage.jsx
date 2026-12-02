@@ -13,7 +13,7 @@ import { exportForecast, getForecasts, recalculateForecasts } from '../api'
 import ForecastChart from '../components/ForecastChart'
 import HowCalculatedDialog from '../components/HowCalculatedDialog'
 import RiskPill from '../components/RiskPill'
-import { announceForecastsChanged, FORECASTS_CHANGED_EVENT, forecastPath, MONTH_CHOICES, windowLabel } from '../utils'
+import { announceForecastsChanged, FORECASTS_CHANGED_EVENT, forecastPath, isAiForecast, MONTH_CHOICES, windowLabel } from '../utils'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
 const outlineBtn =
@@ -82,9 +82,11 @@ export default function ForecastsPage() {
     }
   }
 
+  // officers see only their departments and no company-wide line (2026-11-29)
+  const mine = d?.scope === 'my_departments'
   const subtitle = d
     ? [
-        'Predicted spend by department',
+        mine ? 'Predicted spend of your departments' : 'Predicted spend by department',
         d.company,
         d.generated_at && `updated ${formatDate(d.generated_at, 'MMM d, yyyy')}`,
         d.accuracy ? `${d.accuracy.pct}% accurate over the last ${d.accuracy.months} months` : null,
@@ -97,7 +99,7 @@ export default function ForecastsPage() {
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-[18px] px-4 py-6 sm:px-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-page-title">Forecasts</h1>
+          <h1 className="text-page-title">{isAiForecast(d?.method) ? 'AI forecasts' : 'Forecasts'}</h1>
           <p className="text-body text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -150,12 +152,30 @@ export default function ForecastsPage() {
         </div>
       )}
 
-      {d && !d.next_month && d.rows.every((r) => !r.forecast) && (
+      {d && mine && d.rows.length === 0 && (
+        <div className="rounded-xl border bg-card">
+          <EmptyState
+            icon={TrendingUp}
+            title={d.my_departments === 0 ? 'You’re not in a department yet' : 'No forecasts for your departments'}
+            description={
+              d.my_departments === 0
+                ? 'You see the forecasts of the departments you’re a member of. Ask your company’s Admin to add you to one.'
+                : 'Your departments are inactive, so there’s nothing to forecast.'
+            }
+          />
+        </div>
+      )}
+
+      {d && d.rows.length > 0 && !d.next_month && d.rows.every((r) => !r.forecast) && (
         <div className="rounded-xl border bg-card">
           <EmptyState
             icon={TrendingUp}
             title="Not enough history to forecast yet"
-            description={`Forecasts need at least ${d.min_months} months of approved vouchers. ${d.company} has ${d.months_used} so far. They appear here by themselves once there's enough.`}
+            description={
+              mine
+                ? `Forecasts need at least ${d.min_months} months of approved vouchers per department. They appear here by themselves once there's enough.`
+                : `Forecasts need at least ${d.min_months} months of approved vouchers. ${d.company} has ${d.months_used} so far. They appear here by themselves once there's enough.`
+            }
           />
         </div>
       )}
@@ -233,7 +253,7 @@ export default function ForecastsPage() {
       )}
 
       <AnimatePresence>
-        {howOpen && <HowCalculatedDialog minMonths={d?.min_months ?? 3} onClose={() => setHowOpen(false)} />}
+        {howOpen && <HowCalculatedDialog minMonths={d?.min_months ?? 3} method={d?.method} onClose={() => setHowOpen(false)} />}
       </AnimatePresence>
     </div>
   )

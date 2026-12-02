@@ -54,6 +54,7 @@ class SupervisorReviewTest extends TestCase
         }
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Equipment'])->id;
         $this->payeeType = PayeeType::create(['company_id' => $this->apex->id, 'name' => 'Supplier'])->id;
+        $this->onTeam($this->officer, $this->dept); // departments are officer teams (2026-11-29)
     }
 
     private function api(string $method, string $uri, array $data = [], ?User $as = null, ?int $company = null)
@@ -328,5 +329,21 @@ class SupervisorReviewTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'audit_exported', 'user_id' => $this->supervisor->id]);
 
         $this->api('GET', '/supervisor/audit', [], $this->officer)->assertForbidden();
+    }
+
+    /** The dialogs' choices and the printable voucher (Phase 7 coverage, 2026-11-30). */
+    public function test_review_options_and_pdf(): void
+    {
+        $this->api('GET', '/supervisor/review-options')->assertOk()
+            ->assertJsonStructure(['data' => ['needs_changes' => [['key', 'label']], 'reject_reasons' => [['key', 'label']], 'high_value_threshold']]);
+
+        $id = $this->atLevel2();
+        $pdf = $this->api('GET', "/supervisor/vouchers/{$id}/pdf")->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+
+        // another company's voucher is "not found"; other roles may not use the Supervisor's address
+        $this->api('GET', "/supervisor/vouchers/{$id}/pdf", [], null, $this->north->id)->assertStatus(403);
+        $this->api('GET', "/supervisor/vouchers/{$id}/pdf", [], $this->clerk)->assertForbidden();
     }
 }

@@ -15,10 +15,14 @@ use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
     'employee_id', 'first_name', 'last_name', 'email', 'personal_email', 'password',
-    'is_active', 'access_status', 'role', 'department_id', 'company_id',
+    'is_active', 'access_status', 'role', 'company_id',
     'profile_photo', 'last_login_at', 'deactivated_at',
 ])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+/**
+ * @property string $role super_admin | admin | accounting_clerk | accounting_officer | supervisor_manager
+ *                        (super_admin was added by a raw-SQL migration that static analysis can't read)
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -45,18 +49,62 @@ class User extends Authenticatable
         ];
     }
 
-    /** The user's home company */
+    /**
+     * The user's home company
+     *
+     * @return BelongsTo<Company, $this>
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
-    public function department(): BelongsTo
+    /**
+     * The departments this person is a member of (department_members, 2026-11-29). Only Accounting Officers are
+     * members, and one officer may be in several. users.department_id is NOT read any more (left in the table
+     * for a lossless rollback; to be dropped later), which is why there's no department() relation now.
+     *
+     * @return BelongsToMany<Department, $this>
+     */
+    public function departments(): BelongsToMany
     {
-        return $this->belongsTo(Department::class);
+        return $this->belongsToMany(Department::class, 'department_members')
+            ->withPivot('added_by')->withTimestamps();
     }
 
-    /** All companies this user may switch to (rows in user_company_access) */
+    /** For with(): the departments with the columns lists need, A–Z (avoids the ambiguous `id` of the pivot). */
+    public static function departmentsList(): array
+    {
+        return ['departments' => fn ($q) => $q
+            ->select('departments.id', 'departments.name', 'departments.code', 'departments.is_active', 'departments.head_user_id')
+            ->orderBy('departments.name')];
+    }
+
+    /** "IT, Finance" or null: the text lists show (load departments first). */
+    public function departmentNames(): ?string
+    {
+        $names = $this->departments->pluck('name')->filter()->implode(', ');
+
+        return $names === '' ? null : $names;
+    }
+
+    /** [{id, name, code, is_active, is_head}] for the screens that show departments as a list. */
+    public function departmentsSummary(): array
+    {
+        return $this->departments->map(fn (Department $d) => [
+            'id' => $d->id,
+            'name' => $d->name,
+            'code' => $d->code,
+            'is_active' => (bool) $d->is_active,
+            'is_head' => $d->head_user_id === $this->id,
+        ])->values()->all();
+    }
+
+    /**
+     * All companies this user may switch to (rows in user_company_access)
+     *
+     * @return BelongsToMany<Company, $this>
+     */
     public function accessibleCompanies(): BelongsToMany
     {
         return $this->belongsToMany(Company::class, 'user_company_access')

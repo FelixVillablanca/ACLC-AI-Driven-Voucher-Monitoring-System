@@ -83,8 +83,8 @@ export default function ApprovalGuidePage() {
               them.
             </Step>
             <Step n={2} icon={Send} title="You submit it" tone="primary">
-              It gets its voucher number and goes to the <b>Accounting Officers</b> of the company you're working in. From now on you can't
-              change it.
+              It gets its voucher number and goes to the <b>Accounting Officers of the voucher’s department</b> (a department with no
+              officers yet can’t receive vouchers). From now on you can't change it.
             </Step>
             <Step n={3} icon={UserCheck} title="Step 1: an Accounting Officer reviews it" tone="primary">
               They approve it, send it back to you with a note, or reject it.

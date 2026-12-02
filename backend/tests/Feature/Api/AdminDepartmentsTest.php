@@ -40,14 +40,16 @@ class AdminDepartmentsTest extends TestCase
         $this->north = Company::factory()->create(['name' => 'Northfield']);
         $this->admin = User::factory()->admin()->create(['company_id' => $this->apex->id]);
 
-        $head = User::factory()->supervisor()->create(['first_name' => 'Ana', 'last_name' => 'Cruz', 'company_id' => $this->apex->id]);
+        $head = User::factory()->officer()->create(['first_name' => 'Ana', 'last_name' => 'Cruz', 'company_id' => $this->apex->id]);
         $this->finance = Department::factory()->for($this->apex)->create(['name' => 'Finance', 'code' => 'FIN', 'head_user_id' => $head->id]);
         $this->hr = Department::factory()->for($this->apex)->create(['name' => 'Human Resources', 'code' => 'HR', 'head_user_id' => null]);
         $this->northOps = Department::factory()->for($this->north)->create(['name' => 'Operations', 'code' => 'OPS']);
 
-        User::factory()->count(2)->create(['company_id' => $this->apex->id, 'department_id' => $this->finance->id]);
-        $head->forceFill(['department_id' => $this->finance->id])->save();
-        User::factory()->create(['company_id' => $this->apex->id, 'department_id' => null]); // no department
+        // departments = officer teams (2026-11-29): 2 officers + the head in Finance, one officer in none, clerks never count
+        $finance = User::factory()->officer()->count(2)->create(['company_id' => $this->apex->id])->push($head);
+        $finance->each(fn (User $u) => $u->departments()->attach($this->finance->id));
+        User::factory()->officer()->create(['company_id' => $this->apex->id]); // no department
+        User::factory()->create(['company_id' => $this->apex->id]); // a clerk: never in a department
     }
 
     public function test_lists_only_the_admins_company_with_counts_and_summary(): void
@@ -59,7 +61,7 @@ class AdminDepartmentsTest extends TestCase
             ->assertJsonPath('data.0.people_count', 3)
             ->assertJsonPath('data.0.head.full_name', 'Ana Cruz')
             ->assertJsonPath('data.1.head', null)
-            ->assertJsonPath('meta.views', ['all' => 2, 'active' => 2, 'inactive' => 0, 'no_head' => 1])
+            ->assertJsonPath('meta.views', ['all' => 2, 'active' => 2, 'inactive' => 0, 'no_head' => 1, 'no_officers' => 1])
             ->assertJsonPath('meta.summary', ['total' => 2, 'active' => 2, 'without_head' => 1, 'people_without_department' => 1]);
     }
 
@@ -138,7 +140,7 @@ class AdminDepartmentsTest extends TestCase
         $this->actingAs($this->admin)
             ->patchJson(self::URL."/{$this->finance->id}", ['name' => 'Finance & Accounting', 'code' => 'FIN', 'head_user_id' => $other->id])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.head_user_id.0', 'Choose an active person from your company.');
+            ->assertJsonPath('errors.head_user_id.0', 'Choose an active Accounting Officer: only officers can be in a department or head it.');
     }
 
     public function test_deactivate_and_reactivate(): void
@@ -148,7 +150,7 @@ class AdminDepartmentsTest extends TestCase
             ->assertJsonPath('data.is_active', false);
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'department_deactivated', 'record_id' => $this->finance->id]);
-        $this->assertSame(3, User::where('department_id', $this->finance->id)->count()); // people stay
+        $this->assertSame(3, $this->finance->members()->count()); // its officers stay members
         $this->actingAs($this->admin)->getJson('/api/v1/admin/lookups/companies')->assertJsonCount(1, 'data.0.departments'); // hidden for new users
 
         $this->actingAs($this->admin)->postJson(self::URL."/{$this->finance->id}/deactivate")

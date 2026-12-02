@@ -41,12 +41,17 @@ class SecurityAlert extends Model
         ];
     }
 
-    /** The account the alert is about (null = the typed email doesn't belong to anyone). */
+    /**
+     * The account the alert is about (null = the typed email doesn't belong to anyone).
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

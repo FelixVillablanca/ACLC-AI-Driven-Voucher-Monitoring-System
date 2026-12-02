@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Add / edit / delete / (de)activate an item of one of the 3 lists on the Categories page.
+ * Add / edit / delete / (de)activate an item of one of the 4 lists on the Categories page (banks since 2026-11-29).
  * Always the Admin's OWN company; built-in categories can't be touched (404).
  * Every change: one transaction, row locked, one audit row (catalog_created / _updated / _deleted /
  * _deactivated / _reactivated, table = the list's table, so Recent activity can say what it was).
@@ -25,9 +25,12 @@ class ManageCatalogItem
         $company = AdminCompany::activeFor($admin, "a {$kind->label()}");
 
         return DB::transaction(function () use ($kind, $data, $admin, $ip, $company) {
-            $values = ['company_id' => $company->id, 'name' => $data['name']];
+            $values = ['company_id' => $company->id];
+            foreach ($kind->fields() as $field) {
+                $values[$field] = $data[$field] ?? null;
+            }
             if ($kind->hasDetails()) {
-                $values += ['code' => $data['code'] ?? null, 'description' => $data['description'] ?? null, 'is_active' => true];
+                $values['is_active'] = true;
             } else {
                 $values['created_by'] = $admin->id;
             }
@@ -51,7 +54,7 @@ class ManageCatalogItem
                 throw new ApiException("Someone else changed “{$item->name}” while you were editing. The latest version is loaded now.", 'CATALOG_CHANGED', 409);
             }
 
-            $fields = $kind->hasDetails() ? ['name', 'code', 'description'] : ['name'];
+            $fields = $kind->fields();
             $old = [];
             $new = [];
             foreach ($fields as $field) {
@@ -80,7 +83,7 @@ class ManageCatalogItem
         DB::transaction(function () use ($kind, $id, $admin, $ip, $company) {
             $item = $kind->query()->where('company_id', $company->id)->lockForUpdate()->findOrFail($id);
 
-            if (($used = $kind->usage($item->id)) > 0) {
+            if ($kind->blocksDeleteWhenUsed() && ($used = $kind->usage($item)) > 0) {
                 throw new ApiException(
                     "“{$item->name}” is used by {$used} ".($used === 1 ? 'voucher' : 'vouchers').', so it can’t be deleted. '
                     .($kind->hasDetails() ? 'Deactivate it instead, so it isn’t offered any more.' : 'Rename it instead.'),
@@ -131,9 +134,7 @@ class ManageCatalogItem
 
     private function snapshot(CatalogKind $kind, Model $item): array
     {
-        return $kind->hasDetails()
-            ? ['name' => $item->name, 'code' => $item->code, 'description' => $item->description]
-            : ['name' => $item->name];
+        return collect($kind->fields())->mapWithKeys(fn (string $f) => [$f => $item->{$f}])->all();
     }
 
     private function audit(CatalogKind $kind, string $action, Model $item, ?array $old, ?array $new, User $admin, ?string $ip): void

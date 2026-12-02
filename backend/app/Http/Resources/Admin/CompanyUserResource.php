@@ -25,12 +25,8 @@ class CompanyUserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role,
             'status' => $this->accountStatus(), // active | pending | inactive
-            'department' => $this->department ? [
-                'id' => $this->department->id,
-                'name' => $this->department->name,
-                'code' => $this->department->code,
-                'is_active' => (bool) $this->department->is_active,
-            ] : null,
+            // officers only: the department teams they're in [{id, name, code, is_active, is_head}] (2026-11-29)
+            'departments' => $this->whenLoaded('departments', fn () => $this->departmentsSummary(), []),
             'two_factor' => (bool) $this->two_factor_confirmed_at,
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'deactivated_at' => $this->deactivated_at?->toIso8601String(),

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Configuration → Categories: voucher categories, voucher types and payee types on one page.
+ * Configuration → Categories: voucher categories, voucher types, payee types and banks on one page.
  * Only the Admin's own company; built-in categories are read-only.
  *
  * Run:  php artisan test --filter=AdminCatalogTest
@@ -62,10 +62,12 @@ class AdminCatalogTest extends TestCase
         $this->actingAs($this->admin)->postJson(self::URL.'/categories', ['name' => '  Office  supplies ', 'code' => 'off', 'description' => 'Pens'])
             ->assertCreated()->assertJsonPath('data.name', 'Office supplies')->assertJsonPath('data.code', 'OFF')->assertJsonPath('data.is_active', true);
         $this->actingAs($this->admin)->postJson(self::URL.'/voucher_types', ['name' => 'Reimbursement', 'company_id' => $this->north->id])->assertCreated();
+        $this->actingAs($this->admin)->postJson(self::URL.'/banks', ['name' => 'BDO Unibank', 'code' => 'bdo'])->assertCreated()
+            ->assertJsonPath('data.code', 'BDO');
         $this->actingAs($this->admin)->postJson(self::URL.'/payee_types', ['name' => 'Supplier'])->assertCreated();
 
         $this->assertDatabaseHas('voucher_types', ['name' => 'Reimbursement', 'company_id' => $this->apex->id, 'created_by' => $this->admin->id]);
-        $this->assertSame(3, DB::table('audit_logs')->where('action', 'catalog_created')->count());
+        $this->assertSame(4, DB::table('audit_logs')->where('action', 'catalog_created')->count());
 
         // the dashboard's "no payee types yet" warning goes away
         $this->actingAs($this->admin)->getJson('/api/v1/admin/dashboard')
@@ -86,7 +88,7 @@ class AdminCatalogTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('errors.name.0', 'Your company already has one with this name.');
         $this->actingAs($this->admin)->postJson(self::URL.'/payee_types', ['name' => 'Employee'])->assertCreated(); // other company's name is fine
         $this->actingAs($this->admin)->postJson(self::URL.'/payee_types', ['name' => ''])->assertUnprocessable();
-        $this->actingAs($this->admin)->postJson(self::URL.'/banks', ['name' => 'X'])->assertNotFound();
+        $this->actingAs($this->admin)->postJson(self::URL.'/colors', ['name' => 'Xy'])->assertNotFound(); // not one of the 4 lists
     }
 
     public function test_edit_with_conflict_check_and_unchanged_name_is_allowed(): void
@@ -140,6 +142,41 @@ class AdminCatalogTest extends TestCase
         $this->actingAs($this->admin)->patchJson(self::URL."/payee_types/{$north->id}", ['name' => 'Mine'])->assertNotFound();
         $this->actingAs($this->admin)->deleteJson(self::URL."/payee_types/{$north->id}")->assertNotFound();
         $this->assertDatabaseHas('payee_types', ['id' => $north->id, 'name' => 'Employee']);
+    }
+
+    public function test_banks_are_per_company_unique_and_can_be_deleted_even_when_vouchers_name_them(): void
+    {
+        $this->actingAs($this->admin)->postJson(self::URL.'/banks', ['name' => 'BDO Unibank', 'code' => 'BDO'])->assertCreated();
+        // same name or code again (letter case ignored) = 422; another company may use it
+        $this->actingAs($this->admin)->postJson(self::URL.'/banks', ['name' => 'bdo unibank'])->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->actingAs($this->admin)->postJson(self::URL.'/banks', ['name' => 'Banco de Oro', 'code' => 'bdo'])->assertUnprocessable()->assertJsonValidationErrors('code');
+        DB::table('company_banks')->insert(['company_id' => $this->north->id, 'name' => 'BPI', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->admin)->postJson(self::URL.'/banks', ['name' => 'BPI'])->assertCreated();
+
+        $bdo = DB::table('company_banks')->where('company_id', $this->apex->id)->where('name', 'BDO Unibank')->first();
+        $clerk = User::factory()->create(['company_id' => $this->apex->id]);
+        $category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Office']);
+        DB::table('vouchers')->insert([
+            'voucher_number' => 'APX-2026-0001', 'company_id' => $this->apex->id, 'created_by' => $clerk->id, 'category_id' => $category->id,
+            'payee_name' => 'Acme', 'payment_method' => 'bank', 'bank_name' => 'BDO Unibank', 'amount' => '100.00', 'status' => 'approved',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)->getJson(self::URL)
+            ->assertJsonCount(2, 'data.banks')                      // never Northfield's BPI
+            ->assertJsonPath('data.banks.0.name', 'BDO Unibank')
+            ->assertJsonPath('data.banks.0.code', 'BDO')
+            ->assertJsonPath('data.banks.0.vouchers_count', 1);
+
+        // renaming / deleting never touches the voucher: it keeps the name it was saved with
+        $this->actingAs($this->admin)->patchJson(self::URL."/banks/{$bdo->id}", ['name' => 'BDO', 'code' => 'BDO'])->assertOk();
+        $this->actingAs($this->admin)->deleteJson(self::URL."/banks/{$bdo->id}")->assertNoContent();
+        $this->assertDatabaseMissing('company_banks', ['id' => $bdo->id]);
+        $this->assertDatabaseHas('vouchers', ['voucher_number' => 'APX-2026-0001', 'bank_name' => 'BDO Unibank']);
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'catalog_deleted')->where('table_name', 'company_banks')->count());
+
+        $northBank = DB::table('company_banks')->where('company_id', $this->north->id)->value('id');
+        $this->actingAs($this->admin)->deleteJson(self::URL."/banks/{$northBank}")->assertNotFound();
     }
 
     public function test_guests_are_401_and_other_roles_403(): void

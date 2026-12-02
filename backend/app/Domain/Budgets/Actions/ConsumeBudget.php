@@ -3,6 +3,7 @@
 namespace App\Domain\Budgets\Actions;
 
 use App\Domain\Budgets\Support\FiscalYear;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\BudgetAllocation;
 use App\Models\Company;
@@ -99,12 +100,10 @@ class ConsumeBudget
         }
     }
 
-    /** @return list<int> the company's active Accounting Officers + the department head (if active) */
+    /** @return list<int> the department's active officers (its team, 2026-11-29) + the department head (if active) */
     public static function recipients(Company $company, ?Department $department): array
     {
-        $ids = User::query()->where('role', 'accounting_officer')->where('is_active', true)
-            ->whereHas('accessibleCompanies', fn ($q) => $q->where('companies.id', $company->id)->where('user_company_access.granted_status', 'accepted'))
-            ->pluck('id')->all();
+        $ids = DepartmentTeam::recipientIds($company->id, $department?->id);
         if ($department?->head_user_id && User::whereKey($department->head_user_id)->where('is_active', true)->exists()) {
             $ids[] = (int) $department->head_user_id;
         }

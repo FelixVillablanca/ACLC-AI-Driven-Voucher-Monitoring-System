@@ -41,11 +41,13 @@ class FinancialReport extends Model
         ];
     }
 
+    /** @return BelongsTo<Department, $this> */
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function signer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'signed_by');
@@ -57,6 +59,7 @@ class FinancialReport extends Model
         return $departmentId === null && in_array($type, ['monthly', 'quarterly'], true);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function generator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'generated_by');

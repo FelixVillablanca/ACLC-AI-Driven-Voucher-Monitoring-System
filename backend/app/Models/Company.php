@@ -35,19 +35,31 @@ class Company extends Model
         ];
     }
 
-    /** One company HAS MANY departments */
+    /**
+     * One company HAS MANY departments
+     *
+     * @return HasMany<Department, $this>
+     */
     public function departments(): HasMany
     {
         return $this->hasMany(Department::class);
     }
 
-    /** People whose HOME company this is (users.company_id), e.g. the company's Admin */
+    /**
+     * People whose HOME company this is (users.company_id), e.g. the company's Admin
+     *
+     * @return HasMany<User, $this>
+     */
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
     }
 
-    /** Users who were given access to this company (through user_company_access) */
+    /**
+     * Users who were given access to this company (through user_company_access)
+     *
+     * @return BelongsToMany<User, $this>
+     */
     public function usersWithAccess(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'user_company_access')
@@ -55,13 +67,21 @@ class Company extends Model
             ->withTimestamps();
     }
 
-    /** The Admin(s) in charge: since 2026-11-20 each Admin runs exactly ONE company (users.company_id). */
+    /**
+     * The Admin(s) in charge: since 2026-11-20 each Admin runs exactly ONE company (users.company_id).
+     *
+     * @return HasMany<User, $this>
+     */
     public function admins(): HasMany
     {
         return $this->hasMany(User::class)->where('role', 'admin')->orderBy('created_at')->orderBy('id');
     }
 
-    /** The Super Admin who suspended it (null when active, or when that account was removed). */
+    /**
+     * The Super Admin who suspended it (null when active, or when that account was removed).
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function suspendedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'suspended_by');

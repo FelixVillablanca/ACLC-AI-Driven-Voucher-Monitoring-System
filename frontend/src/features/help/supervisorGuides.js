@@ -1,4 +1,4 @@
-import { CheckSquare, Clock, FileBarChart, Flag, History, PieChart, ScrollText, Search, TrendingUp, Users } from 'lucide-react'
+import { CheckSquare, Clock, FileBarChart, Flag, History, PieChart, ScrollText, Search, TrendingUp, Users, Wallet } from 'lucide-react'
 import { PATHS } from '@/lib/constants'
 import { formatMoney } from '@/lib/formatters'
 
@@ -10,7 +10,6 @@ import { formatMoney } from '@/lib/formatters'
  */
 
 const threshold = (rules) => (rules ? formatMoney(rules.high_value_threshold) : 'the high-value amount')
-const signoffAbove = (rules) => (rules?.budget_signoff_above ? formatMoney(rules.budget_signoff_above) : 'the sign-off amount')
 
 export const SUPERVISOR_CATEGORIES = [
   { key: 'approvals', label: 'Final approvals', blurb: 'Approve, return or reject at Level 2', icon: CheckSquare, tone: 'primary' },
@@ -100,7 +99,7 @@ export const SUPERVISOR_GUIDES = [
             ],
           }),
           {
-            p: 'Once you approve, the clerk gets a notice with the payment PDF and can email the payee. For a cheque payment the clerk records the cheque afterwards; Cheques in your menu shows every cheque of the company (read-only).',
+            p: 'Once you approve, the clerk gets a notice with the payment PDF and can email the payee. For a cheque payment the voucher appears in Cheques to issue: write the cheque and enter its number there (see “Writing cheques”). Cheque register shows every cheque of the company.',
           },
           {
             note: 'These rules come from the Super Admin’s Global settings and are read at the moment Accounting approves. A change doesn’t move vouchers that are already in your queue.',
@@ -316,11 +315,11 @@ export const SUPERVISOR_GUIDES = [
     sections: [
       {
         id: 'when',
-        title: 'When a change needs you',
+        title: 'When a budget needs you',
         blocks: [
-          (rules) => ({
-            p: `Accounting sets each department’s yearly budget. A change of more than ${signoffAbove(rules)} isn’t applied straight away: it waits on your Budgets page (and you get a bell notice).`,
-          }),
+          {
+            p: 'Each department’s head (one of its officers) proposes its yearly budget and any change to it. Nothing applies until a Supervisor / Manager approves it: every proposal waits on your Budgets page (and you get a bell notice), marked “New” when the department has no budget yet.',
+          },
         ],
       },
       {
@@ -329,14 +328,14 @@ export const SUPERVISOR_GUIDES = [
         blocks: [
           {
             list: [
-              'Click Review: you see the budget now and after the change, how much of each is used, Accounting’s reason and, when there is one, the forecast for the department.',
-              'Approve the full top-up, or type a smaller one. You can’t approve more than was asked.',
+              'Click Review: you see the budget now and after the change (or “None yet” for a new one), how much is used, the officer’s reason and, when there is one, the forecast for the department.',
+              'Approve the full amount, or type a smaller one. You can’t approve more than was proposed.',
               'Or Decline with a reason (required).',
             ],
             ordered: true,
           },
           {
-            p: 'Accounting gets a bell notice either way, and the decision is in the audit trail. You can’t decide a change you asked for yourself.',
+            p: 'The department’s officers get a bell notice either way, and the decision is in the audit trail.',
           },
         ],
       },
@@ -394,7 +393,10 @@ export const SUPERVISOR_GUIDES = [
               'Confidence: how well the line fits past spending (R²) and how many months it used.',
             ],
           },
-          { note: 'Forecasts are estimates, not limits, and they’re not AI yet (the machine-learning model comes later).', tone: 'info' },
+          {
+            note: 'Forecasts are estimates, not limits. They come from a machine-learning Linear Regression model in the AI service; if it is off, ADVMS works them out itself with the same formulas and the page says “Linear trend”.',
+            tone: 'info',
+          },
         ],
       },
     ],
@@ -436,6 +438,50 @@ export const SUPERVISOR_GUIDES = [
     ],
   },
   {
+    slug: 'writing-cheques',
+    title: 'Writing cheques',
+    summary: 'Approved cheque vouchers wait in Cheques to issue: enter the cheque number and the clerk is told.',
+    category: 'approvals',
+    icon: Wallet,
+    tone: 'primary',
+    updated: 'Nov 2026',
+    popular: false,
+    action: { to: PATHS.SUPERVISOR_CHEQUES_TO_ISSUE, label: 'Open cheques to issue' },
+    related: ['level-2-decisions'],
+    sections: [
+      {
+        id: 'list',
+        title: 'Cheques to issue',
+        blocks: [
+          {
+            p: 'You keep the company’s chequebook. Every APPROVED voucher paid by cheque that has no usable cheque is listed in Cheques to issue, oldest approval first, with the payee, the amount, the department and the clerk. The menu shows how many are waiting.',
+          },
+          {
+            list: [
+              'Write and sign the paper cheque (ADVMS doesn’t print cheques).',
+              'Click Enter cheque no. and type the number printed on the cheque, its date (post-dated is fine, up to 180 days ahead) and the bank, picked from your company’s bank list.',
+              'Save and tell the clerk: the cheque is recorded as Issued and the clerk who made the voucher gets a bell notice with the voucher and cheque numbers.',
+            ],
+            ordered: true,
+          },
+        ],
+      },
+      {
+        id: 'after',
+        title: 'After that',
+        blocks: [
+          {
+            p: 'The clerk hands the cheque to the payee and marks it released, then cleared when the bank pays it. If they cancel it (spoiled, lost) or it goes stale after 180 days, the voucher comes back to Cheques to issue marked “Replaces cheque …”, and you get a bell notice.',
+          },
+          {
+            note: 'A cheque number can be used once per bank in the company, so a typing mistake is caught. A bank that’s missing from the list is added by your company’s Admin.',
+            tone: 'info',
+          },
+        ],
+      },
+    ],
+  },
+  {
     slug: 'report-signoff',
     title: 'Signing off monthly reports',
     summary: 'Company-wide monthly and quarterly reports wait for your sign-off.',
@@ -452,7 +498,12 @@ export const SUPERVISOR_GUIDES = [
         title: 'Which reports',
         blocks: [
           {
-            p: 'Accounting makes the reports, and a monthly one is made automatically on the 1st. Company-wide monthly and quarterly reports wait for a Supervisor’s sign-off; department reports don’t.',
+            p: 'Each department’s officers make that department’s reports. Company-wide reports are made automatically on the 1st (the month before) or by a Supervisor with Generate company report (monthly or quarterly). Company-wide reports wait for a Supervisor’s sign-off; department reports don’t.',
+          },
+          {
+            note: 'A report you generated yourself is signed off by ANOTHER Supervisor / Manager (they get a bell notice). If a report is sent back, generate a corrected one with Generate company report.',
+            tone: 'primary',
+            title: 'Your own reports',
           },
         ],
       },
@@ -486,7 +537,8 @@ export function level2RulesAtAGlance(rules) {
     'Every voucher → your final approval is required',
     `${threshold(rules)} or more → marked “High value”`,
     'Approving a flagged voucher needs written remarks',
-    `Budget changes over ${signoffAbove(rules)} → your sign-off`,
+    'Every new department budget and every change → your approval',
     'Company-wide monthly / quarterly reports → your sign-off',
+    'Approved cheque vouchers → you enter the cheque number',
   ]
 }

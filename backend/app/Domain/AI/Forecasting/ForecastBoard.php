@@ -3,7 +3,6 @@
 namespace App\Domain\AI\Forecasting;
 
 use App\Domain\Budgets\Support\FiscalYear;
-use App\Domain\Platform\SystemSettings;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\BudgetAllocation;
 use App\Models\Company;
@@ -29,9 +28,23 @@ class ForecastBoard
 
     private Carbon $thisMonth;
 
+    /** @var list<int>|null only these departments (an officer's teams, 2026-11-29); null = the whole company */
+    private ?array $departmentIds = null;
+
     public function __construct(private Company $company, private GenerateForecasts $generator)
     {
         $this->thisMonth = Carbon::now()->startOfMonth();
+    }
+
+    /**
+     * An Accounting Officer sees only the departments they're a member of, and no company-wide forecast
+     * (user decision 2026-11-29): the company parts of the overview are left empty, another department = 404.
+     */
+    public function onlyDepartments(array $ids): static
+    {
+        $this->departmentIds = $ids;
+
+        return $this;
     }
 
     /** This month's forecasts exist? If not (new month, first visit), work them out now. */
@@ -52,6 +65,7 @@ class ForecastBoard
         $actualThisMonth = $this->approvedThisMonth();
 
         $rows = Department::query()->where('company_id', $this->company->id)
+            ->when($this->departmentIds !== null, fn ($q) => $q->whereIn('id', $this->departmentIds ?: [0]))
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $forecasts->keys()->filter(fn ($k) => $k !== 'company')))
             ->orderBy('name')->get(['id', 'name', 'is_active'])
             ->map(function (Department $d) use ($forecasts, $budgets, $actualThisMonth, $months) {
@@ -68,10 +82,24 @@ class ForecastBoard
             })
             ->sortBy(fn ($r) => [self::RISK_ORDER[$r['risk']['level']], $r['department']['name']])->values();
 
+        if ($this->departmentIds !== null) {
+            return [
+                'company' => $this->company->name,
+                'scope' => 'my_departments', // no company-wide forecast for officers
+                'my_departments' => count($this->departmentIds),
+                'months' => $months,
+                'generated_at' => $company->first()?->generated_at ? Carbon::parse($company->first()->generated_at)->toIso8601String() : null,
+                'method' => $company->first()?->method,
+                'months_used' => null, 'min_months' => LinearTrend::MIN_MONTHS, 'r_squared' => null, 'accuracy' => null,
+                'chart' => [], 'next_month' => null, 'this_month' => null,
+                'rows' => $rows->all(),
+            ];
+        }
         $first = $company->first();
 
         return [
             'company' => $this->company->name,
+            'scope' => 'company',
             'months' => $months,
             'generated_at' => $first?->generated_at ? Carbon::parse($first->generated_at)->toIso8601String() : null,
             'method' => $first?->method,
@@ -92,7 +120,8 @@ class ForecastBoard
 
     public function department(int $departmentId, int $months): array
     {
-        $department = Department::query()->where('company_id', $this->company->id)->findOrFail($departmentId);
+        $department = Department::query()->where('company_id', $this->company->id)
+            ->when($this->departmentIds !== null, fn ($q) => $q->whereIn('id', $this->departmentIds ?: [0]))->findOrFail($departmentId);
         $f = $this->forecasts()->get($department->id);
         $budget = $this->budgets()->get($department->id);
         $actual = $this->approvedThisMonth()[$department->id] ?? '0.00';
@@ -105,6 +134,7 @@ class ForecastBoard
             'months' => $months,
             'department' => ['id' => $department->id, 'name' => $department->name, 'is_active' => (bool) $department->is_active],
             'generated_at' => $f?->first()?->generated_at ? Carbon::parse($f->first()->generated_at)->toIso8601String() : null,
+            'method' => $f?->first()?->method, // 'model' = the ML service's Linear Regression, 'linear_trend' = Laravel's fallback
             'months_used' => $f ? (int) $f->first()->months_used : count(GenerateForecasts::history($this->company, $department->id)),
             'min_months' => LinearTrend::MIN_MONTHS,
             'r_squared' => $f ? (float) $f->first()->r_squared : null,
@@ -126,7 +156,6 @@ class ForecastBoard
             ] : null,
             'fiscal_year' => $year,
             'year_label' => FiscalYear::label($this->company, $year),
-            'signoff_above' => (string) app(SystemSettings::class)->value(SystemSettings::BUDGET_CHANGE_SIGNOFF_ABOVE),
         ];
     }
 

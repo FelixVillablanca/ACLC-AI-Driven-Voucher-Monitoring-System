@@ -2,14 +2,12 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ChevronDown, Loader2, TriangleAlert } from 'lucide-react'
+import { Loader2, TriangleAlert } from 'lucide-react'
 import toast from 'react-hot-toast'
 import FieldShell, { inputClass } from '@/components/common/FieldShell'
 import ModalShell from '@/components/common/ModalShell'
 import { applyFieldErrors } from '@/lib/apiError'
-import { cn } from '@/lib/utils'
 import { getUser, updateUser } from '../api'
-import { useCompanyOptions } from '../hooks/useCompanyOptions'
 import { announceUsersChanged, emailForRole } from '../utils'
 import RoleRadioCards from './RoleRadioCards'
 
@@ -17,13 +15,13 @@ const schema = z.object({
   first_name: z.string().trim().min(1, 'Enter the first name.').max(100),
   last_name: z.string().trim().min(1, 'Enter the last name.').max(100),
   role: z.enum(['accounting_clerk', 'accounting_officer', 'supervisor_manager'], { error: 'Choose a role.' }),
-  department_id: z.union([z.literal(''), z.coerce.number().int().positive()]).optional(),
 })
 
-const FIELD_NAMES = { first_name: 'first name', last_name: 'last name', role: 'role', department_id: 'department', email: 'email' }
+const FIELD_NAMES = { first_name: 'first name', last_name: 'last name', role: 'role', email: 'email' }
 
 /**
- * "Edit user": name, role, department. Render inside <AnimatePresence>.
+ * "Edit user": name and role. Render inside <AnimatePresence>. Departments are managed on the Departments page
+ * (officer teams, 2026-11-29); an officer whose role changes leaves every department, which the form says.
  * A ROLE CHANGE also changes the sign-in email (the domain follows the role) and signs the person
  * out; the form shows both before saving. If another Admin saved this person meanwhile, the server
  * answers 409 and the form reloads with their version (nothing is overwritten).
@@ -72,7 +70,6 @@ export default function EditUserModal({ user: initial, onClose }) {
 }
 
 function UserForm({ user, conflict, onSubmit, onCancel, onDirtyChange }) {
-  const options = useCompanyOptions()
   const [formError, setFormError] = useState(null)
   const {
     register,
@@ -83,7 +80,7 @@ function UserForm({ user, conflict, onSubmit, onCancel, onDirtyChange }) {
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { first_name: user.first_name, last_name: user.last_name, role: user.role, department_id: user.department?.id ?? '' },
+    defaultValues: { first_name: user.first_name, last_name: user.last_name, role: user.role },
   })
 
   useEffect(() => {
@@ -93,17 +90,13 @@ function UserForm({ user, conflict, onSubmit, onCancel, onDirtyChange }) {
   const role = useWatch({ control, name: 'role' })
   const roleChanged = role !== user.role
 
-  // Active departments, plus the one they're in now even if it was deactivated since
-  const active = options.companies.find((c) => c.is_active)?.departments ?? []
-  const departments =
-    user.department && !active.some((d) => d.id === user.department.id)
-      ? [...active, { ...user.department, name: `${user.department.name} (deactivated)` }]
-      : active
+  // an officer who stops being an officer leaves every department team (UpdateCompanyUser on the server)
+  const leaving = roleChanged && user.role === 'accounting_officer' ? (user.departments ?? []) : []
 
   const submit = async (values) => {
     setFormError(null)
     try {
-      await onSubmit({ ...values, department_id: values.department_id ? Number(values.department_id) : null })
+      await onSubmit(values)
     } catch (error) {
       if (!applyFieldErrors(error, setError)) setFormError(error)
     }
@@ -149,32 +142,12 @@ function UserForm({ user, conflict, onSubmit, onCancel, onDirtyChange }) {
           </div>
         )}
 
-        <FieldShell
-          id="edit-department_id"
-          label="Department"
-          error={errors.department_id?.message}
-          hint={options.status === 'error' ? "Couldn't load the departments. Close and open again to retry." : 'Optional.'}
-        >
-          <div className="relative">
-            <select
-              {...fieldProps('department_id')}
-              {...register('department_id')}
-              disabled={isSubmitting || options.status !== 'success'}
-              className={cn(inputClass, 'appearance-none pr-9')}
-            >
-              <option value="">{options.status === 'loading' ? 'Loading departments…' : 'No department'}</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.code})
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
-        </FieldShell>
+        {leaving.length > 0 && (
+          <p className="text-caption rounded-[10px] bg-warning-soft px-3.5 py-2.5 text-foreground">
+            Only Accounting Officers are in departments, so they’ll leave {leaving.map((d) => d.name).join(', ')} and stop receiving those
+            vouchers{leaving.some((d) => d.is_head) ? ' (and no longer head it)' : ''}.
+          </p>
+        )}
 
         {shownError && (
           <div role="alert" className="flex items-start gap-2.5 rounded-[10px] border border-danger/20 bg-danger-soft p-3">

@@ -34,6 +34,14 @@ class SetSecurityHeaders
     {
         $response = $next($request);
 
+        // The API documentation page (Scramble, dev only, APP_ENV=local, Phase 7 2026-11-30) is a real web page that
+        // loads its viewer from unpkg.com: it alone gets a policy that allows that. Everywhere else stays 'none'.
+        if ($request->is('docs/api') && app()->environment('local')) {
+            $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; "
+                ."style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https:; font-src 'self' data: https:; "
+                ."connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+        }
+
         foreach (self::HEADERS as $name => $value) {
             if (! $response->headers->has($name)) {
                 $response->headers->set($name, $value);

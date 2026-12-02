@@ -50,7 +50,7 @@ class CompanyAccessDirectory
                     ->where('user_company_access.company_id', $this->companyId)
                     ->limit(1),
             ])
-            ->with(['department:id,name', 'company:id,name']);
+            ->with([...User::departmentsList(), 'company:id,name']);
 
         if ($view === 'other_companies') {
             $query->where('users.company_id', '!=', $this->companyId)

@@ -1,4 +1,4 @@
-import { FileText, Tags, UserRound } from 'lucide-react'
+import { FileText, Landmark, Tags, UserRound } from 'lucide-react'
 
 /** Fired after any change on the Categories page, so the page and the dashboard refresh. */
 export const CATALOG_CHANGED_EVENT = 'advms:catalog-changed'
@@ -8,8 +8,11 @@ export function announceCatalogChanged() {
 }
 
 /**
- * The 3 lists (tabs) on the Categories page (decided 2026-11-22: one page instead of 3).
- * `details` = the list has a code, a description and active / deactivated (categories only).
+ * The 4 lists (tabs) on the Categories page (decided 2026-11-22: one page instead of 3; Banks added 2026-11-29).
+ * `details`   = the list has a description and active / deactivated (categories only).
+ * `code`      = the list has a short code (categories, banks).
+ * `keepsName` = records copy the NAME (banks): deleting or renaming never changes old vouchers, so a used one
+ *               can still be deleted.
  */
 export const KINDS = [
   {
@@ -18,6 +21,7 @@ export const KINDS = [
     one: 'category',
     icon: Tags,
     details: true,
+    code: true,
     intro: 'What a voucher is for, e.g. Office supplies or Travel. The AI suggests one from the description.',
     example: 'e.g. Office supplies',
   },
@@ -38,6 +42,19 @@ export const KINDS = [
     details: false,
     intro: 'Who gets paid, e.g. Supplier, Employee or Contractor. Clerks pick one on every voucher.',
     example: 'e.g. Supplier',
+  },
+  {
+    key: 'banks',
+    tab: 'Banks',
+    one: 'bank',
+    icon: Landmark,
+    details: false,
+    code: true,
+    keepsName: true,
+    intro: 'The banks clerks choose from for a Bank transfer, a saved payee’s bank and a cheque.',
+    example: 'e.g. BDO Unibank',
+    codeExample: 'BDO',
+    empty: 'Until you add one, clerks can’t pay a voucher by Bank transfer or record its bank.',
   },
 ]
 

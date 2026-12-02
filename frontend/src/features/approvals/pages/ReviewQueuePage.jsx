@@ -12,6 +12,7 @@ import {
   Search,
   SearchX,
   TriangleAlert,
+  Users,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -262,7 +263,9 @@ export default function ReviewQueuePage() {
         </div>
       )}
 
-      {cleared ? (
+      {cleared && summary.data?.departments?.length === 0 ? (
+        <NotOnATeam />
+      ) : cleared ? (
         <QueueCleared firstName={firstName} today={today} />
       ) : (
         <section className="flex flex-col overflow-hidden rounded-xl border bg-card" aria-label="Vouchers waiting">
@@ -546,6 +549,25 @@ function QueueRow({ v, selecting, picked, onToggle }) {
         )}
       </td>
     </tr>
+  )
+}
+
+/**
+ * Departments are officer teams (2026-11-29): an officer in no department of this company gets no vouchers, so the
+ * empty queue says why instead of "all caught up".
+ */
+function NotOnATeam() {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+      <div className="flex size-16 items-center justify-center rounded-full border border-warning bg-warning-soft">
+        <Users className="size-7 text-warning" aria-hidden="true" />
+      </div>
+      <p className="text-card-title">You’re not in a department yet</p>
+      <p className="text-body max-w-md text-muted-foreground">
+        Vouchers go to the Accounting Officers of their department. Ask your company’s Admin to add you to one; its vouchers will then
+        appear here.
+      </p>
+    </div>
   )
 }
 

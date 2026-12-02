@@ -110,3 +110,38 @@ export async function recentVouchersForSupport() {
     .slice(0, 20)
     .map((v) => ({ id: v.id, voucher_number: v.voucher_number, payee_name: v.payee_name }))
 }
+
+// ---------------------------------------------------------------- department Activity (2026-11-29)
+
+function activityParams(f) {
+  return Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'signal' && v != null && v !== ''))
+}
+
+/** My departments (the teams I'm on): [{ id, name, code, is_active, head, is_head, members: [names] }] */
+export async function listMyDepartments() {
+  const { data } = await apiClient.get('/officer/departments')
+  return data.data
+}
+
+/** One department's audit log: filters = { range, from, to, search, user, action, table, page } → { entries, meta } */
+export async function listDepartmentActivity(departmentId, filters = {}) {
+  const { data } = await apiClient.get(`/officer/departments/${departmentId}/activity`, {
+    params: activityParams(filters),
+    signal: filters.signal,
+  })
+  return { entries: data.data, meta: data.meta }
+}
+
+export async function getDepartmentActivityEntry(departmentId, id) {
+  const { data } = await apiClient.get(`/officer/departments/${departmentId}/activity/${id}`)
+  return data.data
+}
+
+export async function exportDepartmentActivity(departmentId, filters = {}) {
+  const response = await apiClient.get(`/officer/departments/${departmentId}/activity/export`, {
+    params: activityParams({ ...filters, page: undefined }),
+    responseType: 'blob',
+    validateStatus: () => true,
+  })
+  return saveDownload(response, 'department-activity.csv')
+}

@@ -7,17 +7,21 @@ use App\Domain\Budgets\Queries\BudgetBoard;
 use App\Domain\Budgets\Support\FiscalYear;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Budgets\SaveBudgetRequest;
+use App\Models\BudgetChangeRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
  * The Accounting Officer's Budgets (2026-11-27; Framer AwnFnuBYJ overview, kpJmhDxKE department, MGf9CXv2s edit).
- * Company = X-Company-ID (role:accounting_officer + company). Another company's department / budget = 404.
- *   GET    /officer/budgets?year=                  overview
- *   GET    /officer/budgets/departments/{id}?year= one department
- *   POST   /officer/budgets                        allocate (201)
- *   PATCH  /officer/budgets/{id}                   edit: 200 applied, or 202 sent for Supervisor sign-off
- *   DELETE /officer/budgets/requests/{id}          cancel your pending sign-off request
+ * Company = X-Company-ID (role:accounting_officer + company). Since 2026-11-29 an officer sees and proposes only for
+ * the departments they're a member of; another department / company = 404. Nothing applies at once: every new budget
+ * and every change is a proposal for a Supervisor (202).
+ *   GET    /officer/budgets?year=                  overview (my departments)
+ *   GET    /officer/budgets/departments/{id}?year= one of my departments
+ *   POST   /officer/budgets                        propose a new budget (202)
+ *   PATCH  /officer/budgets/{id}                   propose a change (202)
+ *   PATCH  /officer/budgets/requests/{id}          update a waiting proposal
+ *   DELETE /officer/budgets/requests/{id}          cancel a waiting proposal
  */
 class BudgetController extends Controller
 {
@@ -35,21 +39,32 @@ class BudgetController extends Controller
 
     public function store(SaveBudgetRequest $request): JsonResponse
     {
-        $budget = $this->save->allocate($request->validated(), $request->user(), $request->attributes->get('company'), $request->ip());
+        $r = $this->save->propose($request->validated(), $request->user(), $request->attributes->get('company'), $request->ip());
 
-        return response()->json(['data' => ['id' => $budget->id, 'department_id' => $budget->department_id, 'fiscal_year' => $budget->fiscal_year]], 201);
+        return response()->json(['data' => $this->proposal($r)], 202);
     }
 
     public function update(SaveBudgetRequest $request, int $budget): JsonResponse
     {
-        $result = $this->save->update($budget, $request->validated(), $request->user(), $request->attributes->get('company'), $request->ip());
+        $r = $this->save->change($budget, $request->validated(), $request->user(), $request->attributes->get('company'), $request->ip());
 
-        return response()->json(['data' => [
-            'applied' => $result['applied'],
-            'id' => $result['budget']->id,
-            'request_id' => $result['request']?->id,
-            'signoff_above' => $this->save->signoffAbove(),
-        ]], $result['applied'] ? 200 : 202);
+        return response()->json(['data' => $this->proposal($r)], 202);
+    }
+
+    public function reviseRequest(SaveBudgetRequest $request, int $changeRequest): JsonResponse
+    {
+        $r = $this->save->revise($changeRequest, $request->validated(), $request->user(), $request->attributes->get('company'), $request->ip());
+
+        return response()->json(['data' => $this->proposal($r)]);
+    }
+
+    private function proposal(BudgetChangeRequest $r): array
+    {
+        return [
+            'applied' => false, // a Supervisor decides (2026-11-29)
+            'request_id' => $r->id, 'kind' => $r->kind, 'department_id' => $r->department_id, 'fiscal_year' => $r->fiscal_year,
+            'requested_budget' => (string) $r->requested_budget, 'requested_alert_pct' => (float) $r->requested_alert_pct,
+        ];
     }
 
     public function cancelRequest(Request $request, int $changeRequest): JsonResponse

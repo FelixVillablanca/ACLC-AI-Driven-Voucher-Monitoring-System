@@ -4,7 +4,7 @@ namespace App\Domain\Budgets\Queries;
 
 use App\Domain\Audit\AuditCatalog;
 use App\Domain\Budgets\Support\FiscalYear;
-use App\Domain\Platform\SystemSettings;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Models\BudgetAllocation;
 use App\Models\BudgetChangeRequest;
@@ -23,18 +23,76 @@ use Illuminate\Support\Facades\DB;
  * "Pending" = vouchers still in review (pending + under_review): not spent yet, but on their way.
  * "Unbudgeted" (2026-11-28) = approved spending in that fiscal year that no budget covers: departments with no budget
  *   for the year, and vouchers with no department. It isn't lost: a budget allocated later starts with it (usedFor).
+ * Since 2026-11-29 (departments = officer teams) an Accounting Officer sees only the departments they're a member of
+ * (another one = 404); the Supervisor sees the whole company. Every budget is a proposal first: each row carries the
+ * department's waiting proposal (`proposal`, a new budget or a change), and nothing is "signed off above" an amount.
  */
 class BudgetBoard
 {
     private const IN_REVIEW = [S::Pending->value, S::UnderReview->value];
 
-    public function __construct(private Company $company, private User $viewer) {}
+    /** @var list<int>|null the officer's departments; null = the whole company (Supervisor) */
+    private ?array $departmentIds;
+
+    public function __construct(private Company $company, private User $viewer)
+    {
+        $this->departmentIds = $viewer->role === DepartmentTeam::MEMBER_ROLE ? DepartmentTeam::departmentIdsOf($viewer) : null;
+    }
+
+    /** Limits a query on department_id to the officer's departments (no-op for the Supervisor). */
+    private function scope($query, string $column = 'department_id')
+    {
+        return $this->departmentIds === null ? $query : $query->whereIn($column, $this->departmentIds ?: [0]);
+    }
+
+    /** department id => head user id (null = no head), for the departments shown */
+    private ?array $heads = null;
+
+    /**
+     * May the viewer propose for this department? Only its HEAD (user decision 2026-11-29); the other members see the
+     * budget and its proposals without the buttons. Supervisors never propose.
+     */
+    private function canPropose(int $departmentId): bool
+    {
+        return $this->departmentIds !== null && in_array($departmentId, $this->departmentIds, true)
+            && $this->headOf($departmentId)['id'] === (int) $this->viewer->id;
+    }
+
+    /** @return array{id: ?int, name: ?string} */
+    private function headOf(int $departmentId): array
+    {
+        $this->heads ??= DB::table('departments')->where('departments.company_id', $this->company->id)
+            ->leftJoin('users', 'users.id', '=', 'departments.head_user_id')
+            ->get(['departments.id', 'departments.head_user_id', 'users.first_name', 'users.last_name'])
+            ->mapWithKeys(fn ($d) => [(int) $d->id => [
+                'id' => $d->head_user_id ? (int) $d->head_user_id : null,
+                'name' => $d->head_user_id ? trim("{$d->first_name} {$d->last_name}") : null,
+            ]])->all();
+
+        return $this->heads[$departmentId] ?? ['id' => null, 'name' => null];
+    }
+
+    /**
+     * For a member who isn't the head: why there are no buttons (null for the head and for Supervisors).
+     * "Only the head (Jose Ramos) proposes changes." / "No head yet: ask your Admin to choose one."
+     */
+    private function proposeNote(int $departmentId): ?string
+    {
+        if ($this->departmentIds === null || ! in_array($departmentId, $this->departmentIds, true) || $this->canPropose($departmentId)) {
+            return null;
+        }
+        $head = $this->headOf($departmentId);
+
+        return $head['id']
+            ? "Only the department head ({$head['name']}) can propose or change this budget."
+            : 'This department has no head yet, so nobody can propose its budget. Ask your Admin to choose one.';
+    }
 
     /** @return list<int> fiscal years to pick from: those with budgets, this one and the next, newest first */
     public function years(): array
     {
         $current = FiscalYear::current($this->company);
-        $years = BudgetAllocation::query()->where('company_id', $this->company->id)->distinct()->pluck('fiscal_year')->map(fn ($y) => (int) $y)->all();
+        $years = $this->scope(BudgetAllocation::query()->where('company_id', $this->company->id))->distinct()->pluck('fiscal_year')->map(fn ($y) => (int) $y)->all();
 
         return collect([...$years, $current, $current + 1])->unique()->sortDesc()->values()->all();
     }
@@ -42,14 +100,18 @@ class BudgetBoard
     public function overview(int $year): array
     {
         $budgets = $this->budgets($year)->keyBy('department_id');
-        $requests = $this->pendingRequests($budgets->pluck('id')->all());
+        $requests = $this->pendingRequests($year);
 
-        $rows = Department::query()->where('company_id', $this->company->id)
+        $rows = $this->scope(Department::query()->where('company_id', $this->company->id), 'id')
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $budgets->keys()))
             ->orderBy('name')->get(['id', 'name', 'code', 'is_active'])
             ->map(fn (Department $d) => [
                 'department' => ['id' => $d->id, 'name' => $d->name, 'code' => $d->code, 'is_active' => (bool) $d->is_active],
-                'budget' => ($b = $budgets->get($d->id)) ? $this->budgetData($b, $requests->get($b->id)) : null,
+                'budget' => ($b = $budgets->get($d->id)) ? $this->budgetData($b, $requests->get($d->id)) : null,
+                'proposal' => ($r = $requests->get($d->id)) ? $this->requestData($r) : null,
+                'can_propose' => $this->canPropose($d->id) && $d->is_active,
+                'head' => $this->headOf($d->id)['name'],
+                'propose_note' => $this->proposeNote($d->id),
             ])
             ->sortBy(fn ($r) => $r['budget'] ? -$r['budget']['used_pct'] : PHP_INT_MAX)->values();
 
@@ -77,16 +139,21 @@ class BudgetBoard
             ],
             'rows' => $rows->all(),
             'unbudgeted' => $this->unbudgeted($year, $budgets->keys()->all()),
-            'can_allocate' => $rows->contains(fn ($r) => ! $r['budget'] && $r['department']['is_active']),
-            'signoff_above' => $this->signoffAbove(),
+            // a new budget can be proposed for one of the departments I head with no budget and no waiting proposal
+            'can_allocate' => $rows->contains(fn ($r) => $r['can_propose'] && ! $r['budget'] && ! $r['proposal']),
+            // only heads propose (2026-11-29): how many of my departments I head
+            'heads_count' => $this->departmentIds === null ? null : $rows->filter(fn ($r) => $this->canPropose($r['department']['id']))->count(),
+            'every_budget_needs_approval' => true, // since 2026-11-29: a Supervisor approves every new budget and change
+            'my_departments' => $this->departmentIds === null ? null : count($this->departmentIds),
         ];
     }
 
     public function department(int $departmentId, int $year): array
     {
-        $department = Department::query()->where('company_id', $this->company->id)->with('head:id,first_name,last_name')->findOrFail($departmentId);
+        $department = $this->scope(Department::query()->where('company_id', $this->company->id), 'id')
+            ->with('head:id,first_name,last_name')->findOrFail($departmentId);
         $budget = $this->budgets($year)->firstWhere('department_id', $department->id);
-        $request = $budget ? $this->pendingRequests([$budget->id])->get($budget->id) : null;
+        $request = $this->pendingRequests($year)->get($department->id);
         [$from, $to] = FiscalYear::range($this->company, $year);
 
         $current = $this->isCurrent($year);
@@ -123,13 +190,16 @@ class BudgetBoard
             'categories' => $this->categories($department->id, $from, $to),
             'request' => $request ? $this->requestData($request) : null,
             'history' => $budget ? $this->history($budget->id) : [],
-            'signoff_above' => $this->signoffAbove(),
+            'can_propose' => $this->canPropose($department->id) && $department->is_active,
+            'head' => $this->headOf($department->id)['name'],
+            'propose_note' => $this->proposeNote($department->id),
+            'every_budget_needs_approval' => true,
         ];
     }
 
     public function alertCount(): int
     {
-        return BudgetAllocation::query()->where('company_id', $this->company->id)->where('fiscal_year', FiscalYear::current($this->company))
+        return $this->scope(BudgetAllocation::query()->where('company_id', $this->company->id))->where('fiscal_year', FiscalYear::current($this->company))
             ->where('total_budget', '>', 0)->whereRaw('used_amount * 100 >= total_budget * alert_threshold_pct')->count();
     }
 
@@ -146,6 +216,7 @@ class BudgetBoard
             ->leftJoin('departments as d', 'd.id', '=', 'v.department_id')
             ->where('v.company_id', $this->company->id)->where('v.status', S::Approved->value)
             ->whereBetween('v.approved_at', [$from, $to])
+            ->when($this->departmentIds !== null, fn ($q) => $q->whereIn('v.department_id', $this->departmentIds ?: [0]))
             ->where(fn ($q) => $q->whereNull('v.department_id')
                 ->when($budgetedDepartments !== [], fn ($q) => $q->orWhereNotIn('v.department_id', $budgetedDepartments),
                     fn ($q) => $q->orWhereNotNull('v.department_id')))
@@ -169,13 +240,15 @@ class BudgetBoard
 
     private function budgets(int $year)
     {
-        return BudgetAllocation::query()->where('company_id', $this->company->id)->where('fiscal_year', $year)->get();
+        return $this->scope(BudgetAllocation::query()->where('company_id', $this->company->id))->where('fiscal_year', $year)->get();
     }
 
-    private function pendingRequests(array $budgetIds)
+    /** The waiting proposals of the year (new budgets and changes), one per department at most, keyed by department. */
+    private function pendingRequests(int $year)
     {
-        return BudgetChangeRequest::query()->whereIn('budget_allocation_id', $budgetIds)->where('status', 'pending')
-            ->with('requester:id,first_name,last_name')->get()->keyBy('budget_allocation_id');
+        return $this->scope(BudgetChangeRequest::query()->where('company_id', $this->company->id))
+            ->where('fiscal_year', $year)->where('status', 'pending')
+            ->with('requester:id,first_name,last_name')->get()->keyBy('department_id');
     }
 
     private function budgetData(BudgetAllocation $b, ?BudgetChangeRequest $request): array
@@ -191,7 +264,7 @@ class BudgetBoard
             'over_alert' => bccomp((string) $b->total_budget, '0', 2) > 0 && $pct >= (float) $b->alert_threshold_pct,
             'alert_since' => $b->alert_sent_at?->toIso8601String(),
             'updated_at' => $b->updated_at?->toIso8601String(),
-            'pending_request' => $request ? ['id' => $request->id, 'requested_budget' => (string) $request->requested_budget] : null,
+            'pending_request' => $request && ! $request->isNew() ? ['id' => $request->id, 'requested_budget' => (string) $request->requested_budget] : null,
         ];
     }
 
@@ -199,13 +272,15 @@ class BudgetBoard
     {
         return [
             'id' => $r->id,
-            'current_budget' => (string) $r->current_budget,
+            'kind' => $r->kind, // allocate = a new budget, change = an existing one
+            'current_budget' => $r->current_budget !== null ? (string) $r->current_budget : null,
             'requested_budget' => (string) $r->requested_budget,
-            'current_alert_pct' => (float) $r->current_alert_pct,
+            'current_alert_pct' => $r->current_alert_pct !== null ? (float) $r->current_alert_pct : null,
             'requested_alert_pct' => (float) $r->requested_alert_pct,
             'reason' => $r->reason,
             'requested_by' => $r->requester ? trim($r->requester->first_name.' '.$r->requester->last_name) : null,
             'mine' => (int) $r->requested_by === (int) $this->viewer->id,
+            'can_edit' => $this->canPropose((int) $r->department_id), // the department head updates or cancels it
             'created_at' => $r->created_at?->toIso8601String(),
         ];
     }
@@ -254,7 +329,9 @@ class BudgetBoard
     private function history(int $budgetId): array
     {
         return DB::table('audit_logs as l')->leftJoin('users as u', 'u.id', '=', 'l.user_id')
-            ->where('l.table_name', 'budget_allocations')->where('l.record_id', $budgetId)
+            ->where(fn ($q) => $q->where(fn ($a) => $a->where('l.table_name', 'budget_allocations')->where('l.record_id', $budgetId))
+                ->orWhere(fn ($p) => $p->where('l.table_name', 'budget_change_requests')
+                    ->whereIn('l.record_id', DB::table('budget_change_requests')->where('budget_allocation_id', $budgetId)->select('id'))))
             ->orderByDesc('l.id')->limit(10)
             ->get(['l.id', 'l.action', 'l.old_values', 'l.new_values', 'l.created_at', 'u.first_name', 'u.last_name'])
             ->map(function ($r) {
@@ -268,7 +345,9 @@ class BudgetBoard
                     'by' => $r->first_name ? trim($r->first_name.' '.$r->last_name) : 'System',
                     'at' => Carbon::parse($r->created_at)->toIso8601String(),
                     'from' => isset($old['total_budget']) ? ['total' => $old['total_budget'], 'alert_pct' => (float) ($old['alert_threshold_pct'] ?? 0)] : null,
-                    'to' => isset($new['total_budget']) ? ['total' => $new['total_budget'], 'alert_pct' => (float) ($new['alert_threshold_pct'] ?? 0)] : null,
+                    // a proposal row carries requested_* (budget_proposed / budget_proposal_updated)
+                    'to' => isset($new['total_budget']) ? ['total' => $new['total_budget'], 'alert_pct' => (float) ($new['alert_threshold_pct'] ?? 0)]
+                        : (isset($new['requested_budget']) && ! isset($new['status']) ? ['total' => $new['requested_budget'], 'alert_pct' => (float) ($new['requested_alert_pct'] ?? 0)] : null),
                     'reason' => $new['reason'] ?? null,
                 ];
             })->all();
@@ -276,7 +355,7 @@ class BudgetBoard
 
     private function inReview()
     {
-        return DB::table('vouchers')->where('company_id', $this->company->id)->whereIn('status', self::IN_REVIEW);
+        return $this->scope(DB::table('vouchers')->where('company_id', $this->company->id)->whereIn('status', self::IN_REVIEW));
     }
 
     private function isCurrent(int $year): bool
@@ -296,10 +375,5 @@ class BudgetBoard
             'starts' => $from->toDateString(),
             'ends' => $to->toDateString(),
         ];
-    }
-
-    private function signoffAbove(): string
-    {
-        return (string) app(SystemSettings::class)->value(SystemSettings::BUDGET_CHANGE_SIGNOFF_ABOVE);
     }
 }

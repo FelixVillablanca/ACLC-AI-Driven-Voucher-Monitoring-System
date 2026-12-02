@@ -75,7 +75,9 @@ class CrossCompanyAccessTest extends TestCase
     {
         // user decision 2026-11-28: other companies' people can be found by their department, which is shown
         $payables = Department::factory()->for($this->north)->create(['name' => 'Payables', 'code' => 'PAY']);
-        $this->gus->forceFill(['department_id' => $payables->id])->save();
+        // since 2026-11-29 only officers are in departments (department_members)
+        $this->gus->forceFill(['role' => 'accounting_officer'])->save();
+        $this->gus->departments()->attach($payables->id);
 
         $this->actingAs($this->apexAdmin)->getJson('/api/v1/admin/company-access/directory?search=payab')
             ->assertOk()->assertJsonCount(1, 'data')

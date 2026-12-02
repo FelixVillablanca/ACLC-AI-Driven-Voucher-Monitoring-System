@@ -33,7 +33,7 @@ export default function ClerkDashboardPage() {
   const user = useAuthStore((s) => s.user)
   const { status, data, error, retry } = useClerkDashboard()
 
-  const subtitle = [data?.department, data?.company?.name, formatDate(new Date(), 'EEEE, MMM d, yyyy')].filter(Boolean).join(' · ')
+  const subtitle = [data?.company?.name, formatDate(new Date(), 'EEEE, MMM d, yyyy')].filter(Boolean).join(' · ')
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-[18px] px-4 py-[22px] sm:px-7">

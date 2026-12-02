@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Domain\Tenancy\Queries\CompanyDirectory;
+use App\Domain\Tenancy\Actions\ManageDepartmentPeople;
 use App\Models\Department;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -44,13 +44,9 @@ class UpdateDepartmentRequest extends StoreDepartmentRequest
                 if ($headId === $currentHead) {
                     return; // keeping the head as it is
                 }
-                $ok = CompanyDirectory::usersOf($companyId)
-                    ->whereKey($headId)
-                    ->whereIn('role', self::OPERATIONAL_ROLES)
-                    ->where('is_active', true)
-                    ->exists();
+                $ok = ManageDepartmentPeople::eligibleQuery($companyId)->whereKey($headId)->exists();
                 if (! $ok) {
-                    $validator->errors()->add('head_user_id', 'Choose an active person from your company.');
+                    $validator->errors()->add('head_user_id', 'Choose an active Accounting Officer: only officers can be in a department or head it.');
                 }
             },
         ];

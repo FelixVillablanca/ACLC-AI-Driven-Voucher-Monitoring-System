@@ -2,4 +2,4 @@
 // Code outside this folder imports ONLY from here. The Supervisor's Forecasts page (2026-11-27) reuses the chart + risk pill.
 export { default as ForecastChart } from './components/ForecastChart'
 export { default as RiskPill } from './components/RiskPill'
-export { forecastPath } from './utils'
+export { forecastPath, isAiForecast, methodText } from './utils'

@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Payees;
 
 use App\Http\Requests\Vouchers\SaveVoucherRequest;
+use App\Rules\CompanyBankName;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -41,7 +43,10 @@ class SavePayeeRequest extends FormRequest
                 }
             }],
             'default_payment_method' => ['nullable', Rule::in(SaveVoucherRequest::PAYMENT_METHODS)],
-            'bank_name' => ['nullable', 'string', 'max:150'],
+            // from the company's bank list (2026-11-29); an old payee may keep the bank it already has
+            'bank_name' => ['nullable', 'string', 'max:150', new CompanyBankName($companyId, $this->route('payee')
+                ? DB::table('payees')->where('id', (int) $this->route('payee'))->where('company_id', $companyId)->value('bank_name')
+                : null)],
             'bank_account_number' => ['nullable', 'string', 'max:50', 'regex:/^[0-9 \-]+$/'],
             'bank_account_name' => ['nullable', 'string', 'max:150'],
             'address' => ['nullable', 'string', 'max:500'],

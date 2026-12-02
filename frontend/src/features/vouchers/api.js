@@ -85,3 +85,17 @@ export async function emailPayee(id, note) {
   const { data } = await apiClient.post(`/vouchers/${id}/email-payee`, { note: note || null })
   return data.data
 }
+
+/**
+ * Automatic Classification (Phase 5): the category the ML model suggests for the words typed so far.
+ * Always answers (status says why there's no suggestion): suggested | low_confidence | no_match | not_trained |
+ * unavailable | not_configured. Words only, no amounts.
+ */
+export async function suggestCategory({ payee_name, description, purpose, line_items }, { signal } = {}) {
+  const { data } = await apiClient.post(
+    '/vouchers/suggest-category',
+    { payee_name, description, purpose, line_items: (line_items ?? []).map((l) => ({ description: l.description ?? '' })) },
+    { signal, idempotent: false },
+  )
+  return data.data
+}

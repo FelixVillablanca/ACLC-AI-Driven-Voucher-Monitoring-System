@@ -8,12 +8,12 @@ import FieldShell, { inputClass } from '@/components/common/FieldShell'
 import ModalShell from '@/components/common/ModalShell'
 import { formatMoney } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
-import { allocateBudget, updateBudget } from '../api'
+import { allocateBudget, reviseBudgetProposal, updateBudget } from '../api'
 import { ALERT_MAX, ALERT_MIN, announceBudgetsChanged, fromCentavos, moneyText, normalizeMoney, pctText, toCentavos } from '../utils'
 
-const schema = (editing) =>
+const schema = (needsDepartment) =>
   z.object({
-    department_id: editing ? z.any() : z.string().min(1, 'Pick a department.'),
+    department_id: needsDepartment ? z.string().min(1, 'Pick a department.') : z.any(),
     total: z
       .string()
       .refine((v) => normalizeMoney(v) !== null, 'Type an amount like 1,500,000.00')
@@ -22,32 +22,35 @@ const schema = (editing) =>
       .number()
       .min(ALERT_MIN, `Between ${ALERT_MIN}% and ${ALERT_MAX}%`)
       .max(ALERT_MAX, `Between ${ALERT_MIN}% and ${ALERT_MAX}%`),
-    reason: editing ? z.string().trim().min(5, 'Say why the budget changes (at least 5 characters).').max(500) : z.string().max(500),
+    reason: z.string().trim().min(5, 'Say why (at least 5 characters): the Supervisor reads it before approving.').max(500),
   })
 
 /**
- * EDIT ALLOCATION (Framer MGf9CXv2s) and "+ Allocate budget" (same form, create mode), 2026-11-27.
- *   edit:   budget = { id, total, used, alert_pct } of `department`; shows current → new, what it does to usage,
- *           and whether it needs a Supervisor's sign-off (a change bigger than `signoffAbove`).
- *   create: departments = [{ id, name }] without a budget for `year`.
- * Code differs from the frame: no "Covers AI-forecast gap" (no forecasting model yet).
- * Success: toast + onSaved(). 409s (someone else changed it, a request is already waiting) are shown in the
- * dialog with what to do; 422s go under the fields.
+ * A BUDGET PROPOSAL (Framer MGf9CXv2s Edit allocation + "+ Allocate budget"). Since 2026-11-29 (departments = officer
+ * teams) nothing here changes a budget: every new budget and every change goes to a Supervisor / Manager, who approves
+ * it (or a smaller amount) or declines it. Only the department's own officers see this form. Modes:
+ *   create  propose a new yearly budget; departments = [{ id, name }] of mine without a budget or proposal for `year`
+ *   edit    propose a change to `budget` = { id, total, used, used_pct, alert_pct } of `department`
+ *   revise  update the waiting `proposal` = { id, kind, current_budget, requested_budget, requested_alert_pct, reason }
+ *           (only the department head may, 2026-11-29; `budget` is passed too when it's a change)
+ * A reason is always required. Success: toast + onSaved(). 409s (changed meanwhile, one already waiting) are shown in
+ * the dialog with what to do; 422s go under the fields.
  */
 export default function BudgetFormModal({
   mode,
   department,
   budget,
+  proposal,
   departments = [],
   year,
   yearLabel,
-  signoffAbove,
   initialTotal = null, // pre-filled new amount, e.g. the Forecasts "Apply top-up" (Framer sjtX1kKqt)
   initialReason = '',
   onClose,
   onSaved,
 }) {
-  const editing = mode === 'edit'
+  const creating = mode === 'create'
+  const revising = mode === 'revise'
   const [formError, setFormError] = useState(null)
   const {
     register,
@@ -57,51 +60,57 @@ export default function BudgetFormModal({
     setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
-    resolver: zodResolver(schema(editing)),
+    resolver: zodResolver(schema(creating)),
     defaultValues: {
       department_id: department ? String(department.id) : '',
-      total: initialTotal ? moneyText(initialTotal) : editing ? moneyText(budget.total) : '',
-      alert: editing ? budget.alert_pct : 85,
-      reason: initialReason,
+      total: initialTotal
+        ? moneyText(initialTotal)
+        : revising
+          ? moneyText(proposal.requested_budget)
+          : mode === 'edit'
+            ? moneyText(budget.total)
+            : '',
+      alert: revising ? proposal.requested_alert_pct : mode === 'edit' ? budget.alert_pct : 85,
+      reason: revising ? proposal.reason : initialReason,
     },
   })
   const [total, alert, deptId] = useWatch({ control, name: ['total', 'alert', 'department_id'] })
 
+  // what the budget is now: a change compares against it; a new budget starts from nothing
+  const hasBudget = Boolean(budget) && !(revising && proposal.kind === 'allocate')
   const newMoney = normalizeMoney(total)
   const newC = newMoney ? toCentavos(newMoney) : null
-  const oldC = editing ? toCentavos(budget.total) : 0
-  const usedC = editing ? toCentavos(budget.used) : 0
+  const oldC = hasBudget ? toCentavos(budget.total) : 0
+  const usedC = hasBudget ? toCentavos(budget.used) : 0
   const diffC = newC === null ? 0 : newC - oldC
-  const needsSignoff = editing && Math.abs(diffC) > toCentavos(signoffAbove)
   const newPct = newC ? (usedC / newC) * 100 : null
-  const deptName = editing ? department.name : departments.find((d) => String(d.id) === deptId)?.name
+  const deptName = creating ? departments.find((d) => String(d.id) === deptId)?.name : department.name
 
   const save = handleSubmit(async (values) => {
     setFormError(null)
+    const fields = {
+      total_budget: normalizeMoney(values.total),
+      alert_threshold_pct: Number(values.alert),
+      reason: values.reason.trim(),
+    }
     try {
-      if (editing) {
-        const res = await updateBudget(budget.id, {
-          total_budget: normalizeMoney(values.total),
-          alert_threshold_pct: Number(values.alert),
-          reason: values.reason.trim(),
-          was_total: budget.total,
-          was_alert_pct: budget.alert_pct,
+      if (revising) {
+        await reviseBudgetProposal(proposal.id, {
+          ...fields,
+          was_requested: proposal.requested_budget,
+          was_alert_pct: proposal.requested_alert_pct,
         })
-        toast.success(
-          res.applied
-            ? `${department.name}'s ${yearLabel} budget was saved.`
-            : `Sent to the Supervisor for sign-off. The budget stays ${formatMoney(budget.total)} until it's approved.`,
-          { duration: res.applied ? 4000 : 7000 },
-        )
+        toast.success(`The proposal for ${deptName} was updated. The Supervisor sees the new numbers.`)
+      } else if (mode === 'edit') {
+        await updateBudget(budget.id, { ...fields, was_total: budget.total, was_alert_pct: budget.alert_pct })
+        toast.success(`Sent to the Supervisor. ${deptName}'s budget stays ${formatMoney(budget.total)} until it's approved.`, {
+          duration: 7000,
+        })
       } else {
-        await allocateBudget({
-          department_id: Number(values.department_id),
-          fiscal_year: year,
-          total_budget: normalizeMoney(values.total),
-          alert_threshold_pct: Number(values.alert),
-          reason: values.reason.trim() || null,
+        await allocateBudget({ ...fields, department_id: Number(values.department_id), fiscal_year: year })
+        toast.success(`Sent to the Supervisor. ${deptName ?? 'The department'} gets its ${yearLabel} budget once it's approved.`, {
+          duration: 7000,
         })
-        toast.success(`${deptName ?? 'The department'} now has a ${yearLabel} budget of ${formatMoney(normalizeMoney(values.total))}.`)
       }
       announceBudgetsChanged()
       onSaved()
@@ -113,28 +122,41 @@ export default function BudgetFormModal({
         )
         return
       }
-      if (['BUDGET_CHANGED', 'BUDGET_EXISTS', 'BUDGET_REQUEST_PENDING'].includes(error.code)) announceBudgetsChanged()
+      if (
+        ['BUDGET_CHANGED', 'BUDGET_EXISTS', 'BUDGET_REQUEST_PENDING', 'PROPOSAL_CHANGED', 'REQUEST_ALREADY_DECIDED'].includes(error.code)
+      ) {
+        announceBudgetsChanged()
+      }
       setFormError(error)
     }
   })
 
   const alertNum = Number(alert) || 0
+  const title = revising
+    ? `Update proposal · ${department.name}`
+    : mode === 'edit'
+      ? `Propose a change · ${department.name}`
+      : 'Propose a budget'
 
   return (
     <ModalShell
-      title={editing ? `Edit allocation · ${department.name}` : 'Allocate budget'}
-      subtitle={
-        editing
-          ? `${yearLabel} · changes are logged and need Supervisor sign-off above ${formatMoney(signoffAbove)}`
-          : `${yearLabel} · one yearly budget per department`
-      }
+      title={title}
+      subtitle={`${yearLabel} · a Supervisor / Manager approves every new budget and every change`}
       width={500}
       onClose={onClose}
       keepOpenOnBackdrop={isDirty}
     >
       <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-col gap-4 overflow-y-auto px-6 py-5">
-          {!editing && (
+          <div className="flex gap-2 rounded-lg border border-primary/20 bg-primary-faint px-3 py-2.5" role="note">
+            <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <p className="text-caption text-foreground">
+              This is a <strong className="font-semibold">proposal</strong>. Nothing changes until a Supervisor / Manager approves it; they
+              may approve a smaller amount or decline it with a note. You and the other officers of the department are told.
+            </p>
+          </div>
+
+          {creating && (
             <FieldShell id="b-dept" label="Department" required error={errors.department_id?.message}>
               <div className="relative">
                 <select
@@ -159,8 +181,8 @@ export default function BudgetFormModal({
             </FieldShell>
           )}
 
-          <div className={cn('grid gap-3', editing && 'sm:grid-cols-2')}>
-            {editing && (
+          <div className={cn('grid gap-3', hasBudget && 'sm:grid-cols-2')}>
+            {hasBudget && (
               <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-label">Current allocation</span>
                 <span className="text-body flex h-10 items-center rounded-lg border bg-muted px-3 tabular-nums">
@@ -168,7 +190,12 @@ export default function BudgetFormModal({
                 </span>
               </div>
             )}
-            <FieldShell id="b-total" label={editing ? 'New allocation' : 'Budget for the year'} required error={errors.total?.message}>
+            <FieldShell
+              id="b-total"
+              label={hasBudget ? 'Proposed allocation' : 'Budget for the year'}
+              required
+              error={errors.total?.message}
+            >
               <div className="relative">
                 <span className="text-body pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground">₱</span>
                 <input
@@ -181,13 +208,13 @@ export default function BudgetFormModal({
                   })}
                   aria-invalid={errors.total ? true : undefined}
                   disabled={isSubmitting}
-                  className={cn(inputClass, 'pl-7 tabular-nums', editing && 'bg-primary-faint')}
+                  className={cn(inputClass, 'pl-7 tabular-nums', hasBudget && 'bg-primary-faint')}
                 />
               </div>
             </FieldShell>
           </div>
 
-          {editing && newC !== null && diffC !== 0 && (
+          {hasBudget && newC !== null && diffC !== 0 && (
             <div
               className={cn(
                 'flex flex-col gap-0.5 rounded-lg border px-3 py-2.5',
@@ -195,22 +222,12 @@ export default function BudgetFormModal({
               )}
             >
               <span className={cn('text-badge', diffC > 0 ? 'text-success' : 'text-warning')}>
-                {diffC > 0 ? '+' : '−'} {formatMoney(fromCentavos(Math.abs(diffC)))} · usage {diffC > 0 ? 'drops' : 'rises'} to{' '}
-                {pctText(Math.round((newPct ?? 0) * 10) / 10)}
+                {diffC > 0 ? '+' : '−'} {formatMoney(fromCentavos(Math.abs(diffC)))} · once approved, usage {diffC > 0 ? 'drops' : 'rises'}{' '}
+                to {pctText(Math.round((newPct ?? 0) * 10) / 10)}
               </span>
               <span className="text-caption">
                 Used so far: {formatMoney(budget.used)} ({pctText(budget.used_pct)} of the current budget)
               </span>
-            </div>
-          )}
-
-          {needsSignoff && (
-            <div className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5" role="status">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-              <p className="text-caption text-foreground">
-                This changes the budget by more than {formatMoney(signoffAbove)}, so it goes to a{' '}
-                <strong className="font-semibold">Supervisor / Manager for sign-off</strong>. Nothing changes until they approve it.
-              </p>
             </div>
           )}
 
@@ -241,22 +258,22 @@ export default function BudgetFormModal({
                 <span className="text-body pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground">%</span>
               </div>
             </div>
-            <p className="text-caption">Accounting and the department head are notified when usage passes this level.</p>
+            <p className="text-caption">The department’s officers are notified when usage passes this level.</p>
           </FieldShell>
 
           <FieldShell
             id="b-reason"
-            label={editing ? 'Reason for change' : 'Note'}
-            required={editing}
+            label="Reason"
+            required
             error={errors.reason?.message}
-            hint={editing ? 'Kept in the budget’s history' : 'Optional, kept in the budget’s history'}
+            hint="The Supervisor reads it; kept in the history"
           >
             <textarea
               id="b-reason"
               rows={3}
               maxLength={500}
               placeholder={
-                editing ? 'e.g. Laptop refresh for 6 new hires approved by the CFO (memo 2026-114).' : 'e.g. Approved annual plan'
+                hasBudget ? 'e.g. Laptop refresh for 6 new hires approved by the CFO (memo 2026-114).' : 'e.g. Approved annual plan'
               }
               {...register('reason')}
               aria-invalid={errors.reason ? true : undefined}
@@ -269,16 +286,16 @@ export default function BudgetFormModal({
             <div role="alert" className="flex gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
               <div className="flex flex-col gap-0.5">
-                <p className="text-body-strong text-danger">Couldn’t save the budget</p>
+                <p className="text-body-strong text-danger">Couldn’t send the proposal</p>
                 <p className="text-caption text-foreground">{formError.message}</p>
                 {formError.requestId && <p className="text-caption">Reference: {formError.requestId}</p>}
               </div>
             </div>
           )}
-          {!editing && (
+          {!hasBudget && (
             <p className="text-caption flex gap-1.5">
               <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-              “Used” starts at what the department already had approved in {yearLabel}.
+              Once approved, “Used” starts at what the department already had approved in {yearLabel}.
             </p>
           )}
         </div>
@@ -297,7 +314,7 @@ export default function BudgetFormModal({
             disabled={isSubmitting}
             className="text-auth-button h-[38px] rounded-lg bg-primary px-4 text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
           >
-            {isSubmitting ? 'Saving…' : !editing ? 'Allocate budget' : needsSignoff ? 'Send for sign-off' : 'Save allocation'}
+            {isSubmitting ? 'Sending…' : revising ? 'Update proposal' : 'Send to Supervisor'}
           </button>
         </div>
       </form>

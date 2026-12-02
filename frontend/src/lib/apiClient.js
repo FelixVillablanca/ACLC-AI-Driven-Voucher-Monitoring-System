@@ -37,7 +37,8 @@ apiClient.interceptors.request.use((config) => {
   // Idempotency-Key (Phase 7 step 1, 2026-11-28): the SAME key when the same POST (address + company + body) is sent
   // again within 10 s, e.g. a double-click; the server then answers the second one with the first one's result
   // (backend EnsureIdempotency) instead of doing the work twice. A different request always gets a new key.
-  if (config.method === 'post' && !config.headers['Idempotency-Key']) {
+  // `idempotent: false` = a read-only POST (e.g. the AI category suggestion): no key, nothing stored on the server.
+  if (config.method === 'post' && config.idempotent !== false && !config.headers['Idempotency-Key']) {
     config.headers['Idempotency-Key'] = idempotencyKeyFor(config, companyId)
   }
   return config

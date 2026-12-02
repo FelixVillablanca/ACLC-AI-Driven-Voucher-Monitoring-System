@@ -10,6 +10,7 @@ import {
   ScrollText,
   TrendingUp,
   TriangleAlert,
+  Wallet,
 } from 'lucide-react'
 import SidebarNav from '@/components/layout/SidebarNav'
 import { PATHS } from '@/lib/constants'
@@ -62,7 +63,16 @@ export default function SupervisorNav({ onNavigate }) {
           active: pathname === PATHS.SUPERVISOR_BUDGETS,
         },
         { to: PATHS.SUPERVISOR_FORECASTS, label: 'Forecasts', icon: TrendingUp, active: pathname === PATHS.SUPERVISOR_FORECASTS },
-        { to: PATHS.SUPERVISOR_CHEQUES, label: 'Cheques', icon: NotebookTabs, active: pathname === PATHS.SUPERVISOR_CHEQUES },
+        {
+          to: PATHS.SUPERVISOR_CHEQUES_TO_ISSUE,
+          label: 'Cheques to issue',
+          icon: Wallet,
+          // approved cheque vouchers waiting for you to enter the cheque number (2026-11-29)
+          count: data?.cheques_to_issue || null,
+          tone: 'warn',
+          active: pathname === PATHS.SUPERVISOR_CHEQUES_TO_ISSUE,
+        },
+        { to: PATHS.SUPERVISOR_CHEQUES, label: 'Cheque register', icon: NotebookTabs, active: pathname === PATHS.SUPERVISOR_CHEQUES },
         { to: PATHS.SUPERVISOR_AUDIT, label: 'Audit trail', icon: ScrollText, active: pathname === PATHS.SUPERVISOR_AUDIT },
       ],
     },

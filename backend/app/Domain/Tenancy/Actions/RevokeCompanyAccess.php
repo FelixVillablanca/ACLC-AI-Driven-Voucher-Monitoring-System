@@ -5,6 +5,7 @@ namespace App\Domain\Tenancy\Actions;
 use App\Domain\Audit\AuditTrail;
 use App\Domain\Tenancy\Queries\AccessCandidates;
 use App\Domain\Tenancy\Support\AdminCompany;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Exceptions\ApiException;
 use App\Models\Notification;
 use App\Models\User;
@@ -40,6 +41,8 @@ class RevokeCompanyAccess
             DB::table('user_company_access')->where('id', $row->id)->update([
                 'granted_status' => 'denied', 'granted_by' => $admin->id, 'granted_at' => now(), 'updated_at' => now(),
             ]);
+            // without access they can't review here, so they leave this company's department teams
+            $leftDepartments = DepartmentTeam::removeFromCompany($user, $company->id);
 
             AuditTrail::record([
                 'user_id' => $admin->id,
@@ -51,6 +54,7 @@ class RevokeCompanyAccess
                 'new_values' => array_filter([
                     'user_id' => $user->id, 'first_name' => $user->first_name, 'last_name' => $user->last_name,
                     'granted_status' => 'denied', 'reason' => $reason,
+                    'left_departments' => $leftDepartments ?: null,
                 ], fn ($v) => $v !== null),
                 'ip_address' => $ip,
             ]);

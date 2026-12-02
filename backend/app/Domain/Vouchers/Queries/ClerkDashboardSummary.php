@@ -35,7 +35,6 @@ class ClerkDashboardSummary
 
         return [
             'company' => ['id' => $company->id, 'name' => $company->name],
-            'department' => $clerk->department?->name,
             'counts' => [
                 'all' => $mine()->where('status', '!=', VoucherStatus::Cancelled->value)->count(),
                 'drafts' => $count(VoucherStatus::Draft->value),

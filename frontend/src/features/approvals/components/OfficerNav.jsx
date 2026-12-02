@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom'
 import {
+  ScrollText,
   CircleHelp,
   FileBarChart,
   LayoutDashboard,
@@ -70,6 +71,8 @@ export default function OfficerNav({ onNavigate }) {
           active: pathname === PATHS.OFFICER_FORECASTS || pathname.startsWith(`${PATHS.OFFICER_FORECASTS}/`),
         },
         { to: PATHS.OFFICER_CHEQUES, label: 'Cheques', icon: NotebookTabs, active: pathname === PATHS.OFFICER_CHEQUES },
+        // each department's audit log, for the officers on its team (2026-11-29)
+        { to: PATHS.OFFICER_ACTIVITY, label: 'Department activity', icon: ScrollText, active: pathname === PATHS.OFFICER_ACTIVITY },
       ],
     },
     {

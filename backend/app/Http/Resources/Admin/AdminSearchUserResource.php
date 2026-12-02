@@ -23,7 +23,7 @@ class AdminSearchUserResource extends JsonResource
             'employee_id' => $this->employee_id,
             'role' => $this->role,
             'status' => $this->accountStatus(), // active | pending | inactive
-            'department' => $this->department?->name,
+            'department' => $this->departmentNames(), // officers' teams, e.g. "IT, Finance"
         ];
     }
 }

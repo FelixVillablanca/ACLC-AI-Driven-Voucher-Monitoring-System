@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
-import { ChevronDown, Hourglass, PieChart, Plus, SquarePen } from 'lucide-react'
+import { ChevronDown, Hourglass, Info, PieChart, Plus, SquarePen } from 'lucide-react'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorState from '@/components/common/ErrorState'
 import Pill from '@/components/common/Pill'
@@ -20,11 +20,13 @@ const primaryBtn =
   'text-auth-button flex h-[38px] items-center gap-1.5 rounded-lg bg-primary px-4 text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
- * BUDGETS overview (/officer/budgets; Framer AwnFnuBYJ), 2026-11-27. Yearly department budgets of the company in
- * the switcher. ?year= picks the fiscal year, ?allocate=1 opens "+ Allocate budget", ?edit={departmentId} opens
- * Edit allocation (Framer MGf9CXv2s) for that row. A row opens the department page.
- * Code differs from the frame: departments without a budget are listed too (with "Allocate"); a row shows
- * "Change waiting" while a sign-off request is open; "Pending vouchers" = vouchers still in review.
+ * BUDGETS overview (/officer/budgets; Framer AwnFnuBYJ), 2026-11-27. Yearly budgets of MY departments (the teams
+ * I'm on, 2026-11-29) in the company in the switcher. ?year= picks the fiscal year, ?allocate=1 opens "Propose a
+ * budget", ?edit={departmentId} "Propose a change" (Framer MGf9CXv2s), ?proposal={departmentId} "Update proposal".
+ * Every new budget and change is a proposal a Supervisor approves; a row shows the waiting one. Only a department's
+ * HEAD proposes (user decision 2026-11-29): other members see the row without buttons. A row opens the
+ * department page. Code differs from the frame: departments without a budget are listed too;
+ * "Pending vouchers" = vouchers still in review.
  */
 export default function BudgetsPage() {
   usePageTitle('Budgets')
@@ -62,9 +64,15 @@ export default function BudgetsPage() {
       { replace: true },
     )
 
-  const editRow = d && params.get('edit') ? d.rows.find((r) => String(r.department.id) === params.get('edit') && r.budget) : null
+  const editRow =
+    d && params.get('edit')
+      ? d.rows.find((r) => String(r.department.id) === params.get('edit') && r.budget && r.can_propose && !r.proposal)
+      : null
+  const reviseRow =
+    d && params.get('proposal') ? d.rows.find((r) => String(r.department.id) === params.get('proposal') && r.proposal?.can_edit) : null
   const allocating = d && params.get('allocate') === '1'
-  const unallocated = d ? d.rows.filter((r) => !r.budget && r.department.is_active).map((r) => r.department) : []
+  // a new budget can be proposed for one of my departments with no budget and nothing waiting
+  const unallocated = d ? d.rows.filter((r) => r.can_propose && !r.budget && !r.proposal).map((r) => r.department) : []
   const preselect = allocating && params.get('department') ? unallocated.find((x) => String(x.id) === params.get('department')) : null
 
   return (
@@ -85,7 +93,7 @@ export default function BudgetsPage() {
               id="budget-year"
               value={d?.fiscal_year ?? ''}
               disabled={!d}
-              onChange={(e) => setParam({ year: e.target.value, edit: null, allocate: null })}
+              onChange={(e) => setParam({ year: e.target.value, edit: null, allocate: null, proposal: null })}
               className="text-body-strong h-[38px] appearance-none rounded-lg border bg-card pr-8 pl-3 outline-none focus:border-primary"
             >
               {(d?.years ?? []).map((y) => (
@@ -102,11 +110,17 @@ export default function BudgetsPage() {
           <button
             type="button"
             disabled={!d?.can_allocate}
-            title={d && !d.can_allocate ? `Every active department already has a ${d.label} budget` : undefined}
+            title={
+              d && !d.can_allocate
+                ? d.heads_count === 0
+                  ? 'Only a department’s head proposes its budget'
+                  : `Each department you head already has a ${d.label} budget or a proposal waiting`
+                : undefined
+            }
             onClick={() => setParam({ allocate: '1' })}
             className={primaryBtn}
           >
-            <Plus className="size-4" aria-hidden="true" /> Allocate budget
+            <Plus className="size-4" aria-hidden="true" /> Propose a budget
           </button>
         </div>
       </div>
@@ -126,18 +140,30 @@ export default function BudgetsPage() {
       {d && (
         <>
           <Cards d={d} />
+          {d.rows.length > 0 && d.heads_count === 0 && (
+            <p className="text-caption flex items-start gap-2 rounded-xl border bg-muted px-4 py-3 text-foreground">
+              <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              You can follow your departments’ budgets and monthly spending here. Only each department’s head proposes a budget, a change or
+              its alert %.
+            </p>
+          )}
           {d.rows.length === 0 ? (
             <div className="rounded-xl border bg-card">
               <EmptyState
                 icon={PieChart}
-                title="No departments yet"
-                description="Budgets are set per department. Your company's Admin adds departments; they'll appear here."
+                title={d.my_departments === 0 ? 'You’re not in a department yet' : 'No departments yet'}
+                description={
+                  d.my_departments === 0
+                    ? 'You see the budgets of the departments you’re a member of (their heads propose them). Ask your company’s Admin to add you to one.'
+                    : "Budgets are set per department. Your company's Admin adds departments; they'll appear here."
+                }
               />
             </div>
           ) : (
             <BudgetTable
               d={d}
               onEdit={(id) => setParam({ edit: id })}
+              onRevise={(id) => setParam({ proposal: id })}
               onAllocate={(id) => setParam({ allocate: '1', department: id })}
               navigate={navigate}
             />
@@ -154,9 +180,21 @@ export default function BudgetsPage() {
             budget={editRow.budget}
             year={d.fiscal_year}
             yearLabel={d.label}
-            signoffAbove={d.signoff_above}
             onClose={() => setParam({ edit: null })}
             onSaved={() => setParam({ edit: null })}
+          />
+        )}
+        {reviseRow && (
+          <BudgetFormModal
+            key="revise"
+            mode="revise"
+            department={reviseRow.department}
+            budget={reviseRow.budget}
+            proposal={reviseRow.proposal}
+            year={d.fiscal_year}
+            yearLabel={d.label}
+            onClose={() => setParam({ proposal: null })}
+            onSaved={() => setParam({ proposal: null })}
           />
         )}
         {allocating && (
@@ -167,7 +205,6 @@ export default function BudgetsPage() {
             departments={unallocated}
             year={d.fiscal_year}
             yearLabel={d.label}
-            signoffAbove={d.signoff_above}
             onClose={() => setParam({ allocate: null, department: null })}
             onSaved={() => setParam({ allocate: null, department: null })}
           />
@@ -225,7 +262,7 @@ function Card({ label, value, title, danger, children }) {
   )
 }
 
-function BudgetTable({ d, onEdit, onAllocate, navigate }) {
+function BudgetTable({ d, onEdit, onRevise, onAllocate, navigate }) {
   const open = (id) => navigate(budgetPath(id, d.fiscal_year, d.current_year))
   return (
     <section className="overflow-hidden rounded-xl border bg-card" aria-label={`${d.label} department budgets`}>
@@ -244,7 +281,7 @@ function BudgetTable({ d, onEdit, onAllocate, navigate }) {
             </tr>
           </thead>
           <tbody>
-            {d.rows.map(({ department, budget }) => {
+            {d.rows.map(({ department, budget, proposal, can_propose: canPropose, head }) => {
               const tone = budget ? usageTone(budget.used_pct, budget.alert_pct) : null
               return (
                 <tr
@@ -264,11 +301,15 @@ function BudgetTable({ d, onEdit, onAllocate, navigate }) {
                       {department.name}
                     </Link>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      {d.my_departments != null && (
+                        <span className="text-caption">{canPropose ? 'You head it' : head ? `Head: ${head}` : 'No head yet'}</span>
+                      )}
                       {!department.is_active && <Pill tone="neutral">Inactive</Pill>}
-                      {budget?.pending_request && (
+                      {proposal && (
                         <Pill tone="warning">
                           <Hourglass className="mr-1 size-3" aria-hidden="true" />
-                          Change waiting for sign-off
+                          {proposal.kind === 'allocate' ? 'New budget' : 'Change'} waiting for approval:{' '}
+                          {formatMoney(proposal.requested_budget)}
                         </Pill>
                       )}
                     </div>
@@ -290,38 +331,68 @@ function BudgetTable({ d, onEdit, onAllocate, navigate }) {
                       </td>
                       <td className="text-caption px-3 py-3">{pctText(budget.alert_pct)}</td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onEdit(department.id)
-                          }}
-                          disabled={Boolean(budget.pending_request)}
-                          title={budget.pending_request ? 'A change is already waiting for sign-off' : 'Edit allocation'}
-                          aria-label={`Edit ${department.name} allocation`}
-                          className="ml-auto flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <SquarePen className="size-4" aria-hidden="true" />
-                        </button>
+                        {proposal?.can_edit ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onRevise(department.id)
+                            }}
+                            className={cn(outlineBtn, 'ml-auto h-8 px-3')}
+                          >
+                            Update
+                          </button>
+                        ) : (
+                          canPropose && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onEdit(department.id)
+                              }}
+                              title="Propose a change"
+                              aria-label={`Propose a change to the ${department.name} budget`}
+                              className="ml-auto flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                            >
+                              <SquarePen className="size-4" aria-hidden="true" />
+                            </button>
+                          )
+                        )}
                       </td>
                     </>
                   ) : (
                     <>
                       <td colSpan={4} className="text-caption px-3 py-3">
-                        No {d.label} budget yet
+                        {proposal
+                          ? `No ${d.label} budget yet: waiting for a Supervisor to approve the proposal`
+                          : `No ${d.label} budget yet`}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {department.is_active && (
+                        {proposal?.can_edit ? (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation()
-                              onAllocate(department.id)
+                              onRevise(department.id)
                             }}
                             className={cn(outlineBtn, 'ml-auto h-8 px-3')}
                           >
-                            Allocate
+                            Update
                           </button>
+                        ) : (
+                          canPropose &&
+                          !proposal && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onAllocate(department.id)
+                              }}
+                              className={cn(outlineBtn, 'ml-auto h-8 px-3')}
+                            >
+                              Propose
+                            </button>
+                          )
                         )}
                       </td>
                     </>
@@ -333,7 +404,8 @@ function BudgetTable({ d, onEdit, onAllocate, navigate }) {
         </table>
       </div>
       <p className="text-caption border-t px-4 py-2.5">
-        Used = vouchers with their final approval. Edits bigger than {formatMoney(d.signoff_above)} need a Supervisor’s sign-off.
+        Used = vouchers with their final approval. Every new budget and every change is a proposal: it applies once a Supervisor / Manager
+        approves it.
       </p>
     </section>
   )

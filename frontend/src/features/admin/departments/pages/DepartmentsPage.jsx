@@ -180,11 +180,13 @@ export default function DepartmentsPage() {
                 ? `No department matches “${search}”`
                 : view === 'no_head'
                   ? 'Every active department has a head'
-                  : view === 'inactive'
-                    ? 'No deactivated departments'
-                    : view
-                      ? 'No departments in this view'
-                      : 'No departments yet'
+                  : view === 'no_officers'
+                    ? 'Every active department has officers'
+                    : view === 'inactive'
+                      ? 'No deactivated departments'
+                      : view
+                        ? 'No departments in this view'
+                        : 'No departments yet'
             }
             description={
               search
@@ -282,7 +284,7 @@ function SummaryCards({ summary, onNoHead }) {
       onClick: summary?.without_head ? onNoHead : undefined,
     },
     {
-      label: 'People without a department',
+      label: 'Officers without a department',
       value: summary?.people_without_department,
       icon: UserX,
       tone: summary?.people_without_department ? 'bg-warning-soft text-warning' : 'bg-muted text-muted-foreground',

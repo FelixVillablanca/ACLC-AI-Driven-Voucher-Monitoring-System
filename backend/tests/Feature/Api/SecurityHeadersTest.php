@@ -31,4 +31,17 @@ class SecurityHeadersTest extends TestCase
         $this->getJson('https://localhost/api/v1/health')
             ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
+
+    /** The API documentation (Scramble, Phase 7): only on a developer's computer, with its own looser policy. */
+    public function test_api_docs_only_locally_with_their_own_policy(): void
+    {
+        $this->get('/docs/api')->assertForbidden(); // tests run as APP_ENV=testing, like any non-local server
+
+        $this->app['env'] = 'local';
+        $this->get('/docs/api')->assertOk()
+            ->assertHeader('Content-Security-Policy')
+            ->assertHeader('X-Frame-Options', 'DENY');
+        $this->assertStringContainsString('https://unpkg.com', $this->get('/docs/api')->headers->get('Content-Security-Policy'));
+        $this->getJson('/api/v1/health')->assertHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    }
 }

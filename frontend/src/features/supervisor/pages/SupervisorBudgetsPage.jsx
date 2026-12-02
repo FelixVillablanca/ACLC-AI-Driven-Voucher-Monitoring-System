@@ -21,10 +21,11 @@ const TONE_TEXT = { danger: 'text-danger', warning: 'text-warning', primary: 'te
 /**
  * BUDGETS for the Supervisor / Manager (/supervisor/budgets; Framer adI8wBXHd overview + KHqkVA77a approve top-up),
  * 2026-11-27. Read-only department budgets of a fiscal year (the same numbers Accounting sees) and Accounting's budget
- * changes waiting for a Supervisor's sign-off (any fiscal year). ?year= picks the year; ?request={id}[&mode=decline]
- * opens the sign-off window (the bell's "Budget change needs your sign-off" lands here).
+ * PROPOSALS waiting for a Supervisor (any fiscal year): since 2026-11-29 every new budget and every change from a
+ * department's officers waits here. ?year= picks the year; ?request={id}[&mode=decline] opens the approval window
+ * (the bell's budget notices land here).
  * Code differs from the frame: "Forecasts" (not "AI forecasts"); departments without a budget
- * are listed; a request that LOWERS a budget shows "−"; the footer uses the real sign-off amount from Global settings.
+ * are listed; a request that LOWERS a budget shows "−"; a new-budget proposal shows "New".
  */
 export default function SupervisorBudgetsPage() {
   usePageTitle('Budgets')
@@ -83,7 +84,7 @@ export default function SupervisorBudgetsPage() {
           <p className="text-body text-muted-foreground">
             {d
               ? `${d.label} allocations across all departments · ${d.company}`
-              : 'Department budgets and changes waiting for your sign-off'}
+              : 'Department budgets and the proposals waiting for your approval'}
           </p>
         </div>
         {d && (
@@ -167,8 +168,8 @@ export default function SupervisorBudgetsPage() {
               caption={
                 d.requests.length
                   ? Number(d.requests_up_total) > 0
-                    ? `${formatMoney(d.requests_up_total)} in top-ups`
-                    : 'Budget changes to sign off'
+                    ? `${formatMoney(d.requests_up_total)} more if all are approved`
+                    : 'Budget proposals to approve'
                   : 'Nothing waiting'
               }
             />
@@ -208,9 +209,10 @@ export default function SupervisorBudgetsPage() {
                           )}
                         </div>
                         {b && <UsageBar pct={b.used_pct} alertPct={b.alert_pct} label={`${row.department.name} budget used`} />}
-                        {b?.pending_request && (
+                        {row.proposal && (
                           <span className="text-caption text-warning">
-                            Change to {formatMoney(b.pending_request.requested_budget)} waiting for sign-off
+                            {row.proposal.kind === 'allocate' ? 'New budget of' : 'Change to'} {formatMoney(row.proposal.requested_budget)}{' '}
+                            waiting for your approval
                           </span>
                         )}
                       </li>
@@ -222,7 +224,7 @@ export default function SupervisorBudgetsPage() {
 
             <section className="flex w-full flex-col rounded-xl border bg-card lg:w-[400px] lg:shrink-0" aria-labelledby="sv-requests">
               <h2 id="sv-requests" className="text-card-title flex items-center justify-between gap-2 border-b px-5 py-3.5">
-                Budget change requests
+                Budget proposals
                 {d.requests.length > 0 && <Pill tone="warning">{d.requests.length} waiting</Pill>}
               </h2>
               {d.requests.length === 0 ? (
@@ -230,8 +232,8 @@ export default function SupervisorBudgetsPage() {
                   <div className="flex size-11 items-center justify-center rounded-full bg-success-soft">
                     <Check className="size-5 text-success" aria-hidden="true" />
                   </div>
-                  <p className="text-body-strong">Nothing waiting for your sign-off</p>
-                  <p className="text-caption max-w-[280px]">When Accounting asks for a big budget change, it appears here.</p>
+                  <p className="text-body-strong">Nothing waiting for your approval</p>
+                  <p className="text-caption max-w-[280px]">When a department’s head proposes a budget or a change, it appears here.</p>
                 </div>
               ) : (
                 <ul>
@@ -243,6 +245,11 @@ export default function SupervisorBudgetsPage() {
                           <span className="text-body-strong">
                             {r.department.name}
                             {r.fiscal_year !== d.current_year && <span className="text-caption"> · {r.fiscal_label}</span>}
+                            {r.kind === 'allocate' && (
+                              <Pill tone="primary" className="ml-1.5">
+                                New
+                              </Pill>
+                            )}
                           </span>
                           <span className={cn('text-card-title tabular-nums', up ? 'text-primary' : 'text-warning')}>
                             {up ? '+ ' : '− '}
@@ -250,7 +257,7 @@ export default function SupervisorBudgetsPage() {
                           </span>
                         </div>
                         <p className="text-caption">
-                          From {r.requested_by ?? 'Accounting'} · {formatDate(r.created_at, 'MMM d')} · “{r.reason}”
+                          From {r.requested_by ?? 'an officer'} · {formatDate(r.created_at, 'MMM d')} · “{r.reason}”
                         </p>
                         {r.mine ? (
                           <p className="text-caption">You asked for this one: another Supervisor decides.</p>
@@ -283,8 +290,8 @@ export default function SupervisorBudgetsPage() {
           <p className="text-caption flex items-start gap-2 rounded-xl border bg-primary-faint px-4 py-3">
             <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>
-              Accounting sets the budgets. A change of more than {formatMoney(d.signoff_above)} waits for a Supervisor&apos;s approval
-              before it applies.
+              Each department&apos;s head proposes its yearly budget and any change. Nothing applies until a Supervisor / Manager approves
+              it; you may approve a smaller amount or decline with a note.
             </span>
           </p>
         </>

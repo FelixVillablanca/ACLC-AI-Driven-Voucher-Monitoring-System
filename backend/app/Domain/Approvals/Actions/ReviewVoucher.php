@@ -5,6 +5,7 @@ namespace App\Domain\Approvals\Actions;
 use App\Domain\Approvals\Support\ApprovalRoute;
 use App\Domain\Approvals\Support\ReviewOptions;
 use App\Domain\Budgets\Actions\ConsumeBudget;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Domain\Vouchers\Actions\TransitionVoucher;
 use App\Domain\Vouchers\VoucherStatus as S;
 use App\Exceptions\ApiException;
@@ -52,9 +53,10 @@ class ReviewVoucher
     public function approveMany(array $ids, User $officer, Company $company, ?string $ip = null): array
     {
         $results = DB::transaction(function () use ($ids, $officer, $company, $ip) {
-            $rows = Voucher::query()->whereIn('id', $ids)->where('company_id', $company->id)->orderBy('id')->lockForUpdate()->get();
+            $rows = DepartmentTeam::scopeVouchers(Voucher::query()->whereIn('id', $ids)->where('company_id', $company->id), $officer)
+                ->orderBy('id')->lockForUpdate()->get();
             if ($rows->count() !== count(array_unique($ids))) {
-                throw new ApiException('Some of these vouchers aren’t in this company’s queue any more. Reload the queue.', 'BULK_NOT_ALLOWED', 409);
+                throw new ApiException('Some of these vouchers aren’t in your queue any more. Reload the queue.', 'BULK_NOT_ALLOWED', 409);
             }
             $blocked = $rows->filter(fn (Voucher $v) => $v->status !== S::Pending->value || $v->ai_anomaly_flag || (int) $v->created_by === (int) $officer->id);
             if ($blocked->isNotEmpty()) {
@@ -173,11 +175,15 @@ class ReviewVoucher
         }
     }
 
-    /** Locked, in this company, still waiting for step 1, and not the officer's own voucher. */
+    /**
+     * Locked, in this company and one of the officer's departments (another department's voucher = 404, 2026-11-29),
+     * still waiting for step 1, and not the officer's own voucher.
+     */
     private function lockPending(int $voucherId, User $officer, Company $company, string $to): Voucher
     {
         /** @var Voucher $voucher */
-        $voucher = Voucher::query()->where('company_id', $company->id)->whereKey($voucherId)->lockForUpdate()->firstOrFail();
+        $voucher = DepartmentTeam::scopeVouchers(Voucher::query()->where('company_id', $company->id)->whereKey($voucherId), $officer)
+            ->lockForUpdate()->firstOrFail();
 
         if ((int) $voucher->created_by === (int) $officer->id) {
             throw new ApiException('You can’t review a voucher you created (segregation of duties).', 'SELF_REVIEW', 403);

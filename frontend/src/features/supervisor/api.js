@@ -189,3 +189,21 @@ export async function recentVouchersForSupport() {
     .slice(0, 20)
     .map((v) => ({ id: v.id, voucher_number: v.voucher_number, payee_name: v.payee_name }))
 }
+
+/** "Generate company report" (2026-11-29): { type: monthly|quarterly, period, includes } → 201, waits for another Supervisor */
+export async function generateCompanyReport(values) {
+  const { data } = await apiClient.post('/supervisor/reports', values)
+  return data.data
+}
+
+export async function previewCompanyReport(values, { signal } = {}) {
+  const { data } = await apiClient.get('/supervisor/reports/preview', { params: values, signal })
+  return data.data
+}
+
+/** "Cheques to issue" (2026-11-29): { search?, page? } → { data: [{ id, number, payee_name, amount, department, clerk, approved_at,
+ *  replaces }], meta: { current_page, last_page, total, total_amount } } */
+export async function listChequesToIssue(params, { signal } = {}) {
+  const { data } = await apiClient.get('/supervisor/cheques/to-issue', { params, signal })
+  return data
+}

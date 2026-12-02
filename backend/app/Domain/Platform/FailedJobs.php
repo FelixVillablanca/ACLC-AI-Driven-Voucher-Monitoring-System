@@ -4,8 +4,10 @@ namespace App\Domain\Platform;
 
 use App\Domain\Audit\AuditTrail;
 use App\Exceptions\ApiException;
+use App\Jobs\ClassifyVoucher;
 use App\Jobs\RunAnomalyCheck;
 use App\Jobs\RunDatabaseBackup;
+use App\Jobs\TrainAiModels;
 use App\Jobs\WriteReportSummary;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -42,12 +44,26 @@ class FailedJobs
             'retryable' => false,
             'note' => 'Start a new backup instead (Run backup now).',
         ],
-        // The automatic check after a voucher is submitted (rule-based since 2026-11-27; Phase 5 adds the ML model)
+        // The automatic check after a voucher is submitted: rules + the company's AI model (Phase 5, 2026-11-30)
         RunAnomalyCheck::class => [
-            'label' => 'Automatic voucher check',
-            'service' => null,
+            'label' => 'Automatic voucher check (AI + rules)',
+            'service' => 'ml',
             'retryable' => true,
             'note' => 'Runs again on the voucher if it is still waiting for Accounting.',
+        ],
+        // Automatic Classification after Submit (Phase 5, 2026-11-30): the ML model's category for the reviewers
+        ClassifyVoucher::class => [
+            'label' => 'AI category check',
+            'service' => 'ml',
+            'retryable' => true,
+            'note' => 'Asks the ML service again. The voucher itself is not affected.',
+        ],
+        // "Retrain now" (Super Admin, Phase 5): both AI models of every company
+        TrainAiModels::class => [
+            'label' => 'AI model retraining',
+            'service' => 'ml',
+            'retryable' => false,
+            'note' => 'Press Retrain now again, or wait for the nightly training.',
         ],
         // A financial report's AI summary (OpenAI, 2026-11-27). The report itself is already complete.
         WriteReportSummary::class => [

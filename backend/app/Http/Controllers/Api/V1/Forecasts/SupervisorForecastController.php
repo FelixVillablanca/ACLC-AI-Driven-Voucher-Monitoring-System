@@ -33,8 +33,7 @@ class SupervisorForecastController extends Controller
         $departmentId = $request->integer('department') ?: null;
 
         $data = $departmentId ? $board->department($departmentId, self::MONTHS) : $board->overview(self::MONTHS);
-        $pending = BudgetChangeRequest::query()->where('company_id', $company->id)->where('status', 'pending')
-            ->with('allocation.department:id,name')->get();
+        $pending = BudgetChangeRequest::query()->where('company_id', $company->id)->where('status', 'pending')->get(['id', 'department_id']);
 
         return response()->json(['data' => $data + [
             'view' => $departmentId ? 'department' : 'company',
@@ -44,7 +43,7 @@ class SupervisorForecastController extends Controller
                 ->orderBy('name')->get(['id', 'name'])->map(fn ($d) => ['id' => $d->id, 'name' => $d->name])->all(),
             'pending_requests' => [
                 'count' => $pending->count(),
-                'departments' => $pending->map(fn ($r) => $r->allocation?->department_id)->filter()->unique()->values()->all(),
+                'departments' => $pending->pluck('department_id')->filter()->unique()->values()->all(),
             ],
         ]]);
     }

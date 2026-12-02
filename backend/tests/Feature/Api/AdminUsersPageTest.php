@@ -46,11 +46,12 @@ class AdminUsersPageTest extends TestCase
 
         $this->maria = User::factory()->create([
             'first_name' => 'Maria', 'last_name' => 'Lopez', 'email' => 'marialopez@Clerk.com',
-            'company_id' => $this->apex->id, 'department_id' => $this->finance->id, 'last_login_at' => now(),
+            'company_id' => $this->apex->id, 'last_login_at' => now(),
         ]);
         $this->jose = User::factory()->officer()->create([
             'first_name' => 'Jose', 'last_name' => 'Ramos', 'company_id' => $this->apex->id, 'last_login_at' => null,
         ]);
+        $this->jose->departments()->attach($this->finance->id); // only officers are in departments (2026-11-29)
         User::factory()->supervisor()->inactive()->create(['first_name' => 'Zed', 'company_id' => $this->apex->id]);
         $this->outsider = User::factory()->create(['first_name' => 'Nora', 'company_id' => $this->north->id]);
         User::factory()->superAdmin()->create(['company_id' => $this->apex->id]);
@@ -63,10 +64,12 @@ class AdminUsersPageTest extends TestCase
             ->assertJsonCount(3, 'data') // Maria, Jose, Zed (not the Admin, the Super Admin or Nora)
             ->assertJsonPath('data.0.full_name', 'Jose Ramos')
             ->assertJsonPath('data.0.status', 'pending')
-            ->assertJsonPath('data.1.department.name', 'Finance')
+            ->assertJsonPath('data.0.departments.0.name', 'Finance')
+            ->assertJsonPath('data.0.departments.0.is_head', false)
+            ->assertJsonPath('data.1.departments', [])
             ->assertJsonPath('meta.views', ['all' => 3, 'active' => 1, 'pending' => 1, 'inactive' => 1])
             ->assertJsonPath('meta.summary.total', 3)
-            ->assertJsonPath('meta.summary.without_department', 1)
+            ->assertJsonPath('meta.summary.without_department', 0) // active officers in no department
             ->assertJsonPath('meta.summary.by_role.accounting_clerk', 1)
             ->assertJsonMissingPath('data.0.password');
     }
@@ -77,8 +80,9 @@ class AdminUsersPageTest extends TestCase
 
         $get('?filter[view]=pending')->assertJsonCount(1, 'data')->assertJsonPath('data.0.first_name', 'Jose');
         $get('?filter[role]=accounting_clerk')->assertJsonCount(1, 'data');
-        $get("?filter[department]={$this->finance->id}")->assertJsonCount(1, 'data')->assertJsonPath('data.0.first_name', 'Maria');
-        $get('?filter[department]=none')->assertJsonCount(2, 'data');
+        $get("?filter[department]={$this->finance->id}")->assertJsonCount(1, 'data')->assertJsonPath('data.0.first_name', 'Jose');
+        $this->jose->departments()->detach();
+        $get('?filter[department]=none')->assertJsonCount(1, 'data')->assertJsonPath('data.0.first_name', 'Jose'); // officers only
         $get('?search=lopez')->assertJsonCount(1, 'data');
         $get('?search=nora')->assertJsonCount(0, 'data'); // another company
         $get('?sort=name_desc')->assertJsonPath('data.0.first_name', 'Zed');
@@ -96,17 +100,18 @@ class AdminUsersPageTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $this->outsider->id, 'first_name' => 'Nora', 'is_active' => true]);
     }
 
-    public function test_edit_name_and_department(): void
+    public function test_edit_name_a_sent_department_is_ignored(): void
     {
+        $other = Department::factory()->for($this->apex)->create();
         $this->actingAs($this->admin)
             ->patchJson(self::URL."/{$this->jose->id}", [
                 'first_name' => 'Joseph', 'last_name' => 'Ramos', 'role' => 'accounting_officer',
-                'department_id' => $this->finance->id, 'updated_at' => $this->jose->updated_at->toIso8601String(),
+                'department_id' => $other->id, 'updated_at' => $this->jose->updated_at->toIso8601String(),
             ])
             ->assertOk()
             ->assertJsonPath('data.first_name', 'Joseph')
-            ->assertJsonPath('data.department.code', 'FIN')
-            ->assertJsonPath('meta.changed', ['first_name', 'department_id'])
+            ->assertJsonPath('data.departments.0.code', 'FIN') // departments are managed on the Departments page
+            ->assertJsonPath('meta.changed', ['first_name'])
             ->assertJsonPath('meta.signed_out', false);
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'updated', 'table_name' => 'users', 'record_id' => $this->jose->id]);
@@ -117,7 +122,7 @@ class AdminUsersPageTest extends TestCase
         DB::table('sessions')->insert(['id' => 'abc', 'user_id' => $this->maria->id, 'payload' => '', 'last_activity' => time()]);
 
         $this->actingAs($this->admin)
-            ->patchJson(self::URL."/{$this->maria->id}", ['first_name' => 'Maria', 'last_name' => 'Lopez', 'role' => 'accounting_officer', 'department_id' => $this->finance->id])
+            ->patchJson(self::URL."/{$this->maria->id}", ['first_name' => 'Maria', 'last_name' => 'Lopez', 'role' => 'accounting_officer'])
             ->assertOk()
             ->assertJsonPath('data.email', 'marialopez@Officer.com')
             ->assertJsonPath('meta.signed_out', true);
@@ -144,23 +149,10 @@ class AdminUsersPageTest extends TestCase
             ->patchJson(self::URL."/{$this->maria->id}", ['first_name' => 'M', 'last_name' => 'L', 'role' => 'accounting_clerk', 'updated_at' => '2020-01-01T00:00:00+08:00'])
             ->assertStatus(409)->assertJsonPath('code', 'USER_CHANGED');
 
-        $other = Department::factory()->for($this->north)->create();
-        $inactive = Department::factory()->for($this->apex)->create(['is_active' => false]);
-        foreach ([$other->id, $inactive->id] as $dept) {
-            $this->actingAs($this->admin)
-                ->patchJson(self::URL."/{$this->jose->id}", ['first_name' => 'Jose', 'last_name' => 'Ramos', 'role' => 'admin', 'department_id' => $dept])
-                ->assertUnprocessable()
-                ->assertJsonValidationErrors(['role', 'department_id']);
-        }
-    }
-
-    public function test_a_user_may_stay_in_their_department_after_it_was_deactivated(): void
-    {
-        $this->finance->forceFill(['is_active' => false])->save();
-
         $this->actingAs($this->admin)
-            ->patchJson(self::URL."/{$this->maria->id}", ['first_name' => 'Maria', 'last_name' => 'Lopez-Cruz', 'role' => 'accounting_clerk', 'department_id' => $this->finance->id])
-            ->assertOk();
+            ->patchJson(self::URL."/{$this->jose->id}", ['first_name' => '', 'last_name' => 'Ramos', 'role' => 'admin'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['first_name', 'role']);
     }
 
     public function test_deactivate_signs_out_and_reactivate_brings_back(): void

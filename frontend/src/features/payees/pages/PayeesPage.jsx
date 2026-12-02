@@ -361,6 +361,7 @@ export default function PayeesPage() {
             key={editing?.id ?? 'new'}
             payee={editing}
             types={types}
+            banks={counts.banks ?? []}
             companyName={company}
             prefillName={params.get('name') ?? ''}
             onClose={closeForm}

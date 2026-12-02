@@ -54,7 +54,8 @@ export default function CreateUserForm({ company, employeeIdPreview, onCancel, o
 
   const onSubmit = async (values) => {
     setFormError(null)
-    const payload = { ...values, department_id: values.department_id || null }
+    // only officers are in departments (officer teams, 2026-11-29): other roles never send one
+    const payload = { ...values, department_id: values.role === 'accounting_officer' ? values.department_id || null : null }
     try {
       onCreated(await createUser(payload), values)
     } catch (error) {
@@ -109,7 +110,7 @@ export default function CreateUserForm({ company, employeeIdPreview, onCancel, o
           error={errors.role?.message}
         />
 
-        {/* Assignment: the company is fixed (the Admin's own), only the department is chosen */}
+        {/* Assignment: the company is fixed (the Admin's own); an officer may start in one department */}
         <section className="flex flex-col gap-3">
           <h3 className="text-table-head text-muted-foreground">Assignment</h3>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -129,27 +130,41 @@ export default function CreateUserForm({ company, employeeIdPreview, onCancel, o
               </div>
             </FieldShell>
 
-            <FieldShell
-              id="department_id"
-              label="Department"
-              error={errors.department_id?.message}
-              hint={
-                departments.length === 0
-                  ? 'Your company has no departments yet. You can assign one later.'
-                  : 'Optional. You can assign one later.'
-              }
-            >
-              <SelectWrap>
-                <select {...fieldProps('department_id')} {...register('department_id')} disabled={isSubmitting || departments.length === 0}>
-                  <option value="">{departments.length === 0 ? 'No departments yet' : 'No department (optional)'}</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.code})
-                    </option>
-                  ))}
-                </select>
-              </SelectWrap>
-            </FieldShell>
+            {role === 'accounting_officer' ? (
+              <FieldShell
+                id="department_id"
+                label="Department"
+                error={errors.department_id?.message}
+                hint={
+                  departments.length === 0
+                    ? 'Your company has no departments yet. You can add them to one later.'
+                    : 'Optional. They’ll receive this department’s vouchers to review. Add more on the Departments page.'
+                }
+              >
+                <SelectWrap>
+                  <select
+                    {...fieldProps('department_id')}
+                    {...register('department_id')}
+                    disabled={isSubmitting || departments.length === 0}
+                  >
+                    <option value="">{departments.length === 0 ? 'No departments yet' : 'No department (optional)'}</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.code})
+                      </option>
+                    ))}
+                  </select>
+                </SelectWrap>
+              </FieldShell>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-label">Department</span>
+                <p className="text-caption rounded-lg bg-muted px-3 py-2.5">
+                  Only Accounting Officers are in departments. Clerks choose the department on each voucher; Supervisors work for the whole
+                  company.
+                </p>
+              </div>
+            )}
           </div>
         </section>
 

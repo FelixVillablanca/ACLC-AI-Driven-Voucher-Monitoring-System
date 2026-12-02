@@ -38,7 +38,7 @@ class AdminSearch
                 ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", [$like])
                 ->orWhere('email', 'like', $like)
                 ->orWhere('employee_id', 'like', $like))
-            ->with(['department' => fn ($q) => $q->select('id', 'name')])
+            ->with(User::departmentsList())
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->limit(self::LIMIT)
@@ -48,7 +48,7 @@ class AdminSearch
             ->where('company_id', $companyId)
             ->where(fn (Builder $q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
             ->with(['head' => fn ($q) => $q->select('id', 'first_name', 'last_name')])
-            ->withCount('users')
+            ->withCount('members as users_count') // its officers (department teams, 2026-11-29)
             ->orderBy('name')
             ->limit(self::LIMIT)
             ->get();

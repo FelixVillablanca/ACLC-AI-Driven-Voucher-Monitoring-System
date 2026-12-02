@@ -14,7 +14,7 @@ import { getDepartmentForecast } from '../api'
 import ForecastChart from '../components/ForecastChart'
 import HowCalculatedDialog from '../components/HowCalculatedDialog'
 import RiskPill from '../components/RiskPill'
-import { FORECASTS_CHANGED_EVENT, MONTH_CHOICES } from '../utils'
+import { FORECASTS_CHANGED_EVENT, methodText, MONTH_CHOICES } from '../utils'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
 const outlineBtn =
@@ -27,7 +27,8 @@ const primaryBtn =
  * Next month's forecast + range, budget left (short by / room left), confidence + R², actual vs forecast chart,
  * what's driving it, and a top-up recommendation when the forecast goes past the budget.
  * "Adjust budget" / "Apply top-up" open the Budgets Edit allocation dialog (pre-filled with the top-up; the usual
- * rules apply: a reason, and a Supervisor's sign-off above the limit).
+ * rules apply: a reason, and it's a proposal a Supervisor approves, 2026-11-29). Only the department HEAD gets them
+ * (`can_propose`, 2026-11-29); other members see the forecast only.
  * Code differs from the frame: no "✦" (a linear trend, not AI yet); drivers are real (vouchers in review, the trend,
  * the same month last year, payees paid then); no budget → "Set a budget" instead of a recommendation.
  */
@@ -89,20 +90,24 @@ export default function DepartmentForecastPage() {
           <h1 className="text-page-title">{d ? `${d.department.name} forecast` : 'Department forecast'}</h1>
           <p className="text-body flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
             <BackLink to={backTo} inline />
-            {d && <span>/ Linear trend on {plural(d.months_used, 'month', 'months')} of approved vouchers</span>}
+            {d && (
+              <span>
+                / {methodText(d.method)} on {plural(d.months_used, 'month', 'months')} of approved vouchers
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" onClick={() => setDialog('how')} className={outlineBtn}>
             <Info className="size-4" aria-hidden="true" /> How it’s calculated
           </button>
-          {d &&
+          {d?.can_propose &&
             (b ? (
               <button
                 type="button"
                 onClick={() => setDialog('adjust')}
                 disabled={b.pending_request}
-                title={b.pending_request ? 'A budget change is already waiting for sign-off' : undefined}
+                title={b.pending_request ? 'A budget proposal is already waiting for a Supervisor' : undefined}
                 className={primaryBtn}
               >
                 <PieChart className="size-4" aria-hidden="true" /> Adjust budget
@@ -174,15 +179,19 @@ export default function DepartmentForecastPage() {
                       '.'
                     )}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setDialog('topup')}
-                    disabled={b.pending_request}
-                    className={cn(primaryBtn, 'h-9 w-full')}
-                  >
-                    Apply {compactMoney(rec.top_up)} top-up
-                  </button>
-                  {b.pending_request && <p className="text-caption">A budget change is already waiting for sign-off.</p>}
+                  {d.can_propose ? (
+                    <button
+                      type="button"
+                      onClick={() => setDialog('topup')}
+                      disabled={b.pending_request}
+                      className={cn(primaryBtn, 'h-9 w-full')}
+                    >
+                      Apply {compactMoney(rec.top_up)} top-up
+                    </button>
+                  ) : (
+                    <p className="text-caption">Only the department head can propose a top-up.</p>
+                  )}
+                  {b.pending_request && <p className="text-caption">A budget proposal is already waiting for a Supervisor.</p>}
                 </section>
               )}
               {rec && !b && (
@@ -196,8 +205,10 @@ export default function DepartmentForecastPage() {
       )}
 
       <AnimatePresence>
-        {dialog === 'how' && <HowCalculatedDialog key="how" minMonths={d?.min_months ?? 3} onClose={() => setDialog(null)} />}
-        {(dialog === 'adjust' || dialog === 'topup') && d && b && (
+        {dialog === 'how' && (
+          <HowCalculatedDialog key="how" minMonths={d?.min_months ?? 3} method={d?.method} onClose={() => setDialog(null)} />
+        )}
+        {(dialog === 'adjust' || dialog === 'topup') && d?.can_propose && b && (
           <BudgetFormModal
             key="budget"
             mode="edit"
@@ -205,7 +216,6 @@ export default function DepartmentForecastPage() {
             budget={b}
             year={d.fiscal_year}
             yearLabel={d.year_label}
-            signoffAbove={d.signoff_above}
             initialTotal={dialog === 'topup' ? (Number(b.total) + Number(rec.top_up)).toFixed(2) : null}
             initialReason={
               dialog === 'topup'

@@ -11,6 +11,7 @@ import { PATHS } from '@/lib/constants'
 import { formatDate, formatMoney } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 import { useCompanyStore } from '@/stores/useCompanyStore'
+import { AiCategoryNote } from '@/features/vouchers'
 import { downloadLevel2Pdf, getLevel2Voucher, getSupervisorOptions } from '../api'
 import { FinalApproveDialog, Level2RejectDialog, Level2ReturnDialog } from '../components/Level2Dialogs'
 import { BudgetImpact, Similar, Trail } from '../components/ReviewParts'
@@ -23,8 +24,8 @@ const PAYMENT = { cash: 'Cash', bank_transfer: 'Bank transfer', check: 'Check' }
  * Left: the voucher (payee, category, payment, amount, lines) and the approval trail. Right: the flag from the automatic
  * check, the budget impact and "Your decision" (remarks + Final approve / Return / Reject). After a decision it opens
  * the next voucher in the queue, or goes back to the queue when it's empty.
- * Code differs from the frame: no attachments (not built), no "AI 96% match" on the category (no AI classification
- * yet); "Flagged" by the automatic check, not "AI anomaly flag"; similar vouchers are listed inline.
+ * Code differs from the frame: no attachments (not built); the category shows the AI category model's view
+ * ("AI agrees · 96%" or "AI would say …", Phase 5); "Flagged" by the automatic check, not "AI anomaly flag"; similar vouchers are listed inline.
  */
 export default function FinalReviewPage() {
   const { id } = useParams()
@@ -293,7 +294,7 @@ function Details({ v }) {
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Fact label="Payee" value={v.payee_name ?? '—'} sub={v.names?.payee_type} />
-        <Fact label="Category" value={v.category?.name ?? '—'} />
+        <Fact label="Category" value={v.category?.name ?? '—'} sub={v.ai_category ? <AiCategoryNote ai={v.ai_category} /> : null} />
         <Fact label="Payment" value={PAYMENT[v.payment_method] ?? v.payment_method ?? '—'} sub={v.names?.voucher_type} />
         <Fact label="Amount" value={formatMoney(v.amount)} strong />
       </div>

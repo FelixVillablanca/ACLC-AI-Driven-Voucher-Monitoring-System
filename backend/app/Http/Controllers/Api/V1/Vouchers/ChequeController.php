@@ -8,10 +8,8 @@ use App\Domain\Vouchers\Queries\ClerkVouchers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vouchers\ChequeStepRequest;
 use App\Http\Requests\Vouchers\ListChequesRequest;
-use App\Http\Requests\Vouchers\RecordChequeRequest;
 use App\Http\Resources\Vouchers\ChequeResource;
 use App\Models\Cheque;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -19,8 +17,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  * Cheque register (user decisions 2026-11-29). The company in X-Company-ID.
  *   GET  /cheques                          the register (clerk: own vouchers; officer / supervisor: the company, read-only)
  *   GET  /vouchers/{id}/cheques            every cheque of one of the clerk's vouchers, newest first
- *   POST /vouchers/{id}/cheques            record the cheque (approved cheque voucher, no live cheque yet)
  *   POST /cheques/{id}/release|clear|cancel  the next step (clerk only)
+ * The cheque NUMBER is entered by a Supervisor (SupervisorChequeController, user decision 2026-11-29), not the clerk.
  * Another person's voucher or cheque = 404.
  */
 class ChequeController extends Controller
@@ -41,13 +39,6 @@ class ChequeController extends Controller
             Cheque::query()->where('voucher_id', $v->id)->with(['voucher:id,voucher_number,created_by', 'creator:id,first_name,last_name'])
                 ->orderByDesc('id')->get()
         );
-    }
-
-    public function store(RecordChequeRequest $request, int $voucher, ManageCheques $cheques): JsonResponse
-    {
-        $cheque = $cheques->record($this->vouchers($request)->find($voucher), $request->user(), $request->validated(), $request->ip());
-
-        return $this->one($request, $cheque->id)->response()->setStatusCode(201);
     }
 
     public function release(ChequeStepRequest $request, int $cheque, ManageCheques $cheques): ChequeResource

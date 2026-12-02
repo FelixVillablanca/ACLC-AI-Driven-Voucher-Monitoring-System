@@ -18,6 +18,7 @@ class VoucherApproval extends Model
         return ['needs_changes' => 'array'];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approver_id');

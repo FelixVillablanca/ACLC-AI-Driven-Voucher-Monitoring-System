@@ -35,7 +35,28 @@ const today = () => new Date().toLocaleDateString('en-CA') // yyyy-mm-dd, local 
  * are the ⚑ actions of the catalog (budget edits); the automatic check shows as "System" (not "System (AI)").
  */
 export default function SupervisorAuditPage() {
-  usePageTitle('Audit trail')
+  return <AuditTrailView />
+}
+
+/**
+ * The audit trail screen itself, shared since 2026-11-29 with the officers' DEPARTMENT ACTIVITY page (exported from
+ * the feature's index.js). Everything that differs comes in as props; the defaults are the Supervisor's trail.
+ *   list / exportLog / getEntry   the API calls; scope = part of the reload key (e.g. the department id)
+ *   headerExtra                   shown next to the title (e.g. the department picker)
+ *   linkFor(entry)                "Open …" in the entry panel: { to, label } | null
+ */
+export function AuditTrailView({
+  title = 'Audit trail',
+  subtitle = 'Every change to vouchers, budgets and approvals · read-only',
+  list = listSupervisorAudit,
+  exportLog = exportSupervisorAudit,
+  getEntry,
+  linkFor,
+  scope = null,
+  headerExtra = null,
+  emptyText = 'Voucher, approval and budget activity appears here as it happens.',
+}) {
+  usePageTitle(title)
   const [params, setParams] = useSearchParams()
   const companyId = useCompanyStore((s) => s.activeCompanyId)
   const from = params.get('from') || ''
@@ -61,7 +82,7 @@ export default function SupervisorAuditPage() {
     action,
     table,
   }
-  const key = JSON.stringify([companyId, filters, page, attempt])
+  const key = JSON.stringify([companyId, scope, filters, page, attempt])
 
   const setParam = (changes) =>
     setParams(
@@ -79,10 +100,11 @@ export default function SupervisorAuditPage() {
 
   useEffect(() => {
     const ctrl = new AbortController()
-    listSupervisorAudit({ ...JSON.parse(key)[1], page, signal: ctrl.signal })
+    list({ ...JSON.parse(key)[2], page, signal: ctrl.signal })
       .then((data) => setState({ key, status: 'success', data, error: null }))
       .catch((error) => !ctrl.signal.aborted && setState({ key, status: 'error', data: null, error }))
     return () => ctrl.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, page])
 
   const status = state.key === key ? state.status : 'loading'
@@ -95,7 +117,7 @@ export default function SupervisorAuditPage() {
   const onExport = async () => {
     setExporting(true)
     try {
-      toast.success(`Saved ${await exportSupervisorAudit(filters)}.`)
+      toast.success(`Saved ${await exportLog(filters)}.`)
     } catch (e) {
       toast.error(e.message)
     } finally {
@@ -118,10 +140,11 @@ export default function SupervisorAuditPage() {
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-[18px] px-4 py-6 sm:px-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-page-title">Audit trail</h1>
-          <p className="text-body text-muted-foreground">Every change to vouchers, budgets and approvals · read-only</p>
+          <h1 className="text-page-title">{title}</h1>
+          <p className="text-body text-muted-foreground">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          {headerExtra}
           <div className="relative">
             <CalendarDays
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -266,11 +289,7 @@ export default function SupervisorAuditPage() {
           <EmptyState
             icon={ScrollText}
             title={filtered ? 'No events match these filters' : `No events ${periodText}`}
-            description={
-              filtered
-                ? 'Try another search or filter, or a longer date range.'
-                : 'Voucher, approval and budget activity appears here as it happens.'
-            }
+            description={filtered ? 'Try another search or filter, or a longer date range.' : emptyText}
             action={
               filtered ? (
                 <button type="button" onClick={clear} className="text-auth-link text-primary hover:underline">
@@ -347,7 +366,11 @@ export default function SupervisorAuditPage() {
         )}
       </section>
 
-      <AnimatePresence>{entry && <AuditEntryDrawer key={entry} id={entry} onClose={() => setParam({ entry: null })} />}</AnimatePresence>
+      <AnimatePresence>
+        {entry && (
+          <AuditEntryDrawer key={entry} id={entry} getEntry={getEntry} linkFor={linkFor} onClose={() => setParam({ entry: null })} />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Forecasts;
 use App\Domain\AI\Forecasting\ForecastBoard;
 use App\Domain\AI\Forecasting\GenerateForecasts;
 use App\Domain\Audit\AuditTrail;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use App\Http\Controllers\Controller;
 use App\Support\Exports\TabularExport;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * The Accounting Officer's Forecasts (2026-11-27; Framer GWmqqOmd7 overview, sjtX1kKqt department).
- * Company = X-Company-ID (role:accounting_officer + company). Another company's department = 404.
+ * Company = X-Company-ID (role:accounting_officer + company). Since 2026-11-29 only the officer's own departments
+ * (their teams) and no company-wide forecast; another department / company = 404.
  *   GET  /officer/forecasts?months=1..3                  overview (works out this month's forecasts if missing)
  *   GET  /officer/forecasts/departments/{id}?months=     one department
  *   POST /officer/forecasts/recalculate                  work them out again now (6/min)
@@ -37,7 +39,9 @@ class ForecastController extends Controller
         $board = $this->board($request);
         $board->ensureFresh();
 
-        return response()->json(['data' => $board->department($department, $this->months($request))]);
+        // only the department head proposes budget changes (2026-11-29): "Adjust budget" / "Apply top-up" are theirs
+        return response()->json(['data' => $board->department($department, $this->months($request))
+            + ['can_propose' => DepartmentTeam::isHead($request->user(), $department)]]);
     }
 
     public function recalculate(Request $request): JsonResponse
@@ -86,7 +90,8 @@ class ForecastController extends Controller
 
     private function board(Request $request): ForecastBoard
     {
-        return new ForecastBoard($request->attributes->get('company'), $this->generator);
+        return (new ForecastBoard($request->attributes->get('company'), $this->generator))
+            ->onlyDepartments(DepartmentTeam::departmentIdsOf($request->user()));
     }
 
     /** ?months=1..3 (default 3) */

@@ -88,6 +88,17 @@ Schedule::command('forecasts:generate')
     ->withoutOverlapping(60);
 
 /*
+| AI MODELS (Phase 5, 2026-11-30): every night at 02:30 each company's models learn again from its vouchers
+| (ML service): the category suggestions (TF-IDF + Naive Bayes) and the anomaly check (Isolation Forest).
+| Companies with too few vouchers are skipped until they have enough. Nothing happens if the ML service isn't set up.
+*/
+Schedule::command('ai:train')
+    ->dailyAt('02:30')
+    ->name('train-ai-models')
+    ->withoutOverlapping(60)
+    ->when(fn () => filled(config('services.ml.url')));
+
+/*
 | MONTHLY REPORTS (Framer ARxG8Aa6F "Next scheduled"; user decision 2026-11-27): on the 1st at 03:00 (after the
 | forecasts) every company gets last month's financial report, all departments; its AI summary follows in the
 | background (queue worker). Officers get a bell notice when it's ready.

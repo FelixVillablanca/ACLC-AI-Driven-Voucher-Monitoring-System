@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Reports;
 
 use App\Domain\Reporting\Support\ReportPeriod;
+use App\Domain\Tenancy\Support\DepartmentTeam;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -11,7 +12,8 @@ use Illuminate\Validation\Validator;
 /**
  * POST /api/v1/officer/reports (and GET …/preview): the Generate financial report dialog (Framer ZoAX4DKjk).
  *   type        monthly (period "2026-10") | quarterly (period "2026-Q3") | custom (from + to, one department, ≤ 1 year)
- *   department_id  optional (required for custom): a department of the company in X-Company-ID
+ *   department_id  required since 2026-11-29: one of the officer's own departments (no company-wide reports for
+ *                  officers; the automatic monthly report is the company-wide one)
  *   includes    summary, breakdown, flagged, forecast (true/false)
  * The period can't start in the future.
  */
@@ -32,7 +34,8 @@ class GenerateReportRequest extends FormRequest
             'period' => ['required_unless:type,custom', 'nullable', 'string', 'max:10'],
             'from' => ['required_if:type,custom', 'nullable', 'date_format:Y-m-d'],
             'to' => ['required_if:type,custom', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'department_id' => ['required_if:type,custom', 'nullable', 'integer', Rule::exists('departments', 'id')->where('company_id', $company->id)],
+            'department_id' => ['required', 'integer', Rule::exists('departments', 'id')->where('company_id', $company->id)
+                ->whereIn('id', DepartmentTeam::departmentIdsOf($this->user()) ?: [0])],
             'includes' => ['nullable', 'array'],
             'includes.summary' => ['boolean'],
             'includes.breakdown' => ['boolean'],
@@ -66,8 +69,8 @@ class GenerateReportRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'department_id.required_if' => 'Pick the department this report is for.',
-            'department_id.exists' => 'Pick a department of this company.',
+            'department_id.required' => 'Pick the department this report is for.',
+            'department_id.exists' => 'Pick one of your departments.',
             'from.required_if' => 'Pick the first day.',
             'to.required_if' => 'Pick the last day.',
             'to.after_or_equal' => 'The last day must be on or after the first day.',

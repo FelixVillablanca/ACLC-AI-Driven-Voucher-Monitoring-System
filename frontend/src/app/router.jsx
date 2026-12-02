@@ -96,6 +96,7 @@ const SUPERVISOR_NOTIFICATION_LINKS = {
   types: {
     budget_change: PATHS.SUPERVISOR_BUDGETS, // a budget change waits for sign-off (2026-11-27)
     report_signoff: `${PATHS.SUPERVISOR_REPORTS}?signoff=pending`, // a report waits for sign-off (2026-11-27)
+    cheque_issued: PATHS.SUPERVISOR_CHEQUES_TO_ISSUE, // a cancelled / stale cheque needs a replacement (2026-11-29)
   },
   categories: {
     access: '?companies=manage',
@@ -370,6 +371,7 @@ export const router = createBrowserRouter([
                       },
                       { path: PATHS.OFFICER_BUDGETS, lazy: page(() => import('@/features/budgets/pages/BudgetsPage')) },
                       { path: PATHS.OFFICER_CHEQUES, lazy: page(() => import('@/features/cheques/pages/ChequeRegisterPage')) },
+                      { path: PATHS.OFFICER_ACTIVITY, lazy: page(() => import('@/features/approvals/pages/DepartmentActivityPage')) },
                       {
                         path: `${PATHS.OFFICER_BUDGETS}/:departmentId`,
                         lazy: page(() => import('@/features/budgets/pages/DepartmentBudgetPage')),
@@ -425,6 +427,10 @@ export const router = createBrowserRouter([
                       { path: PATHS.SUPERVISOR_BUDGETS, lazy: page(() => import('@/features/supervisor/pages/SupervisorBudgetsPage')) },
                       { path: PATHS.SUPERVISOR_FORECASTS, lazy: page(() => import('@/features/supervisor/pages/SupervisorForecastsPage')) },
                       { path: PATHS.SUPERVISOR_CHEQUES, lazy: page(() => import('@/features/cheques/pages/ChequeRegisterPage')) },
+                      {
+                        path: PATHS.SUPERVISOR_CHEQUES_TO_ISSUE,
+                        lazy: page(() => import('@/features/supervisor/pages/ChequesToIssuePage')),
+                      },
                       { path: PATHS.SUPERVISOR_AUDIT, lazy: page(() => import('@/features/supervisor/pages/SupervisorAuditPage')) },
                       { path: PATHS.SUPERVISOR_REPORTS, lazy: page(() => import('@/features/supervisor/pages/SupervisorReportsPage')) },
                       {

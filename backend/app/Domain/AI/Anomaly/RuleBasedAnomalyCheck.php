@@ -33,6 +33,7 @@ class RuleBasedAnomalyCheck
         'category' => 'Category mismatch',
         'budget' => 'Budget',
         'payee' => 'New payee',
+        'model' => 'AI: unusual pattern', // the Isolation Forest signal (AnomalyCheck, Phase 5)
     ];
 
     public function __construct(private SystemSettings $settings) {}

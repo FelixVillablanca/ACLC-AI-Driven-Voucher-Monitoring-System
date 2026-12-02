@@ -94,7 +94,7 @@ class AuthController extends Controller
     {
         return $user->load([
             'company',
-            'department',
+            ...User::departmentsList(),
             'accessibleCompanies' => fn ($query) => $query
                 ->wherePivot('granted_status', 'accepted')
                 ->where('companies.is_active', true)

@@ -12,11 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Configuration → Categories (code-first 2026-11-22): ONE page with 3 lists, all for the Admin's company.
- *   GET    /admin/catalog                                  all 3 lists (small lists, no pages)
- *   POST   /admin/catalog/{kind}                           add       kind = categories|voucher_types|payee_types
+ * Configuration → Categories (code-first 2026-11-22): ONE page with 4 lists (banks since 2026-11-29), all for the
+ * Admin's company.
+ *   GET    /admin/catalog                                  all 4 lists (small lists, no pages)
+ *   POST   /admin/catalog/{kind}                           add       kind = categories|voucher_types|payee_types|banks
  *   PATCH  /admin/catalog/{kind}/{id}                      edit
- *   DELETE /admin/catalog/{kind}/{id}                      delete (only when no voucher uses it)
+ *   DELETE /admin/catalog/{kind}/{id}                      delete (only when no voucher uses it; a bank always)
  *   POST   /admin/catalog/categories/{id}/deactivate|reactivate
  * Another company's item, or a built-in category, = 404.
  */

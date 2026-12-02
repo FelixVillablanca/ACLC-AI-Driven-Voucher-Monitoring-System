@@ -13,16 +13,26 @@ use Illuminate\Support\Facades\DB;
  * The reports list (Framer ARxG8Aa6F) of the company in X-Company-ID, newest first, 10 a page.
  * Filters: type (monthly | quarterly | custom), department (id, or "all" = company-wide only), search (title).
  * stats(): reports this year by type, last month's approved spend vs the month before, the next automatic report.
+ * $departmentIds given = an Accounting Officer (2026-11-29): only reports of their departments (never company-wide
+ * ones), and the stats cover those departments; null = the whole company (Supervisor).
  */
 class ReportDirectory
 {
     public const PER_PAGE = 10;
 
-    public function __construct(private Company $company) {}
+    /** @param list<int>|null $departmentIds */
+    public function __construct(private Company $company, private ?array $departmentIds = null) {}
+
+    /** Reports of this company the viewer may see (an officer: their departments' reports only). */
+    public function visible()
+    {
+        return FinancialReport::query()->where('company_id', $this->company->id)
+            ->when($this->departmentIds !== null, fn ($q) => $q->whereIn('department_id', $this->departmentIds ?: [0]));
+    }
 
     public function list(?string $type, ?string $department, ?string $search, ?string $signoff = null): LengthAwarePaginator
     {
-        return FinancialReport::query()->where('company_id', $this->company->id)
+        return $this->visible()
             ->with(['department:id,name', 'generator:id,first_name,last_name', 'signer:id,first_name,last_name'])
             ->when($signoff, fn ($q) => $q->where('signoff_status', $signoff))
             ->when($type, fn ($q) => $q->where('report_type', $type))
@@ -36,10 +46,11 @@ class ReportDirectory
     public function stats(): array
     {
         $year = Carbon::now()->year;
-        $byType = FinancialReport::query()->where('company_id', $this->company->id)->whereYear('generated_at', $year)
+        $byType = $this->visible()->whereYear('generated_at', $year)
             ->groupBy('report_type')->selectRaw('report_type, COUNT(*) as n')->pluck('n', 'report_type');
         $lastMonth = Carbon::now()->subMonthNoOverflow()->startOfMonth();
         $spend = fn (Carbon $m) => (string) DB::table('vouchers')->where('company_id', $this->company->id)->where('status', S::Approved->value)
+            ->when($this->departmentIds !== null, fn ($q) => $q->whereIn('department_id', $this->departmentIds ?: [0]))
             ->whereBetween('approved_at', [$m->copy()->startOfMonth(), $m->copy()->endOfMonth()])->selectRaw('COALESCE(SUM(amount), 0) as t')->value('t');
         $last = $spend($lastMonth);
         $before = $spend($lastMonth->copy()->subMonthNoOverflow());

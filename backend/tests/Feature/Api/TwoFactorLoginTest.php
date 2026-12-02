@@ -129,4 +129,17 @@ class TwoFactorLoginTest extends TestCase
 
         $this->login()->assertOk()->assertJsonPath('data.email', 'john@Administrator.com');
     }
+
+    /** "Back to sign in" on the code step (Phase 7 coverage, 2026-11-30): the half-signed-in state is gone. */
+    public function test_cancel_forgets_the_half_signed_in_state(): void
+    {
+        $this->adminWithTwoStep();
+        $this->login()->assertOk()->assertJsonPath('data.two_factor.stage', 'challenge');
+
+        $this->withHeaders(self::FROM_SPA)->postJson('/api/v1/auth/two-factor/cancel')->assertNoContent();
+
+        $this->withHeaders(self::FROM_SPA)->postJson('/api/v1/auth/two-factor/challenge', ['code' => $this->code()])
+            ->assertStatus(401)->assertJsonPath('code', 'TWO_FACTOR_EXPIRED');
+        $this->withHeaders(self::FROM_SPA)->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
 }

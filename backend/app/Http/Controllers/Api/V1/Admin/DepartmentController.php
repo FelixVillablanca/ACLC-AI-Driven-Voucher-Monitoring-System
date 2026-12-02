@@ -64,7 +64,8 @@ class DepartmentController extends Controller
 
     /**
      * GET /api/v1/admin/departments/{department}/candidates?search=  (the "Add people" picker, 2026-11-28)
-     * -> { data: [{ id, full_name, email, role, department: {id, name} | null, heads_department }], meta: { company_users } }
+     * -> { data: [{ id, full_name, email, role, departments: [{id, name, is_head}] }], meta: { company_users } }
+     *    (company_users = active officers who can work here; departments = this company's ones they're already in)
      */
     public function candidates(Request $request, int $department): JsonResponse
     {
@@ -78,8 +79,7 @@ class DepartmentController extends Controller
                 'full_name' => $u->full_name,
                 'email' => $u->email,
                 'role' => $u->role,
-                'department' => $u->department ? ['id' => $u->department->id, 'name' => $u->department->name] : null,
-                'heads_department' => $u->department?->head_user_id === $u->id,
+                'departments' => $u->departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'is_head' => $d->head_user_id === $u->id])->values(),
             ])->values(),
             'meta' => ['company_users' => $directory->activeUsersCount()],
         ]);
@@ -93,7 +93,7 @@ class DepartmentController extends Controller
             $request->validated('head_user_id'), $request->boolean('replace_head'), $request->user(), $request->ip());
 
         return DepartmentResource::make($directory->detail($department))
-            ->additional(['meta' => ['added' => $result['added'], 'moved' => $result['moved'], 'head' => $result['head']?->full_name]])
+            ->additional(['meta' => ['added' => $result['added'], 'head' => $result['head']?->full_name]])
             ->response();
     }
 

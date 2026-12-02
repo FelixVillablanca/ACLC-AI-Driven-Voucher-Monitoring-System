@@ -2,6 +2,7 @@
 
 namespace App\Support\Exports;
 
+use App\Exceptions\ApiException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -16,6 +17,21 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  */
 class TabularExport
 {
+    /** Most rows one file may hold (Phase 7 cap): bigger files are slow to build and use a lot of memory. */
+    public const MAX_ROWS = 5000;
+
+    /**
+     * Phase 7 (2026-11-30): never hand over a silently CUT file. If the filters match more than $max rows,
+     * refuse with 422 EXPORT_TOO_LARGE and say how many, so the person narrows the filters instead.
+     */
+    public static function assertFits(int $count, string $what = 'rows', int $max = self::MAX_ROWS): void
+    {
+        if ($count > $max) {
+            throw new ApiException('That’s '.number_format($count).' '.$what.', more than '.number_format($max)
+                .' fit in one file. Narrow the filters (e.g. a shorter period) and export again.', 'EXPORT_TOO_LARGE', 422);
+        }
+    }
+
     /** @param  array<int, string>  $headers  @param  array<int, array<int, mixed>>  $rows */
     public function csv(array $headers, array $rows): string
     {

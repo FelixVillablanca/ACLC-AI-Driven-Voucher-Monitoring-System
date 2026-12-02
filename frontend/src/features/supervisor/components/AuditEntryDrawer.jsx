@@ -23,28 +23,33 @@ function value(field, v) {
  * voucher or the budgets page. Loading / error (404 = not in this company's trail) inside the panel.
  * Code differs from the frame: no "Export entry" (Export log on the page exports what's filtered); the tamper check is shown.
  */
-export default function AuditEntryDrawer({ id, onClose }) {
+const supervisorLink = (e) =>
+  e.link
+    ? e.link.kind === 'voucher'
+      ? { to: level2Path(e.link.id), label: 'Open voucher' }
+      : { to: PATHS.SUPERVISOR_BUDGETS, label: 'Open budgets' }
+    : null
+
+/** getEntry / linkFor: the department Activity page passes its own (2026-11-29); defaults = the Supervisor's trail. */
+export default function AuditEntryDrawer({ id, getEntry = getSupervisorAuditEntry, linkFor = supervisorLink, onClose }) {
   const [state, setState] = useState({ id: null, status: 'loading', entry: null, error: null })
   const [attempt, setAttempt] = useState(0)
   const key = `${id}|${attempt}`
 
   useEffect(() => {
     let alive = true
-    getSupervisorAuditEntry(id)
+    getEntry(id)
       .then((entry) => alive && setState({ id: key, status: 'success', entry, error: null }))
       .catch((error) => alive && setState({ id: key, status: 'error', entry: null, error }))
     return () => {
       alive = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, id])
 
   const status = state.id === key ? state.status : 'loading'
   const e = status === 'success' ? state.entry : null
-  const open = e?.link
-    ? e.link.kind === 'voucher'
-      ? { to: level2Path(e.link.id), label: 'Open voucher' }
-      : { to: PATHS.SUPERVISOR_BUDGETS, label: 'Open budgets' }
-    : null
+  const open = e ? linkFor(e) : null
 
   return (
     <SidePanel

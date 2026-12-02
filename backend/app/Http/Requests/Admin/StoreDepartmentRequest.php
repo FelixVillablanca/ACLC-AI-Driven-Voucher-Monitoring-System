@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Domain\Tenancy\Queries\CompanyDirectory;
+use App\Domain\Tenancy\Actions\ManageDepartmentPeople;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -45,7 +45,7 @@ class StoreDepartmentRequest extends FormRequest
         ];
     }
 
-    /** The head must be an active clerk / officer / supervisor of the Admin's company. */
+    /** The head must be an officer who can work in the Admin's company (departments = officer teams, 2026-11-29). */
     public function after(): array
     {
         return [
@@ -54,13 +54,9 @@ class StoreDepartmentRequest extends FormRequest
                 if (! $headId || $validator->errors()->has('head_user_id')) {
                     return;
                 }
-                $ok = CompanyDirectory::usersOf((int) $this->user()?->company_id)
-                    ->whereKey($headId)
-                    ->whereIn('role', self::OPERATIONAL_ROLES)
-                    ->where('is_active', true)
-                    ->exists();
+                $ok = ManageDepartmentPeople::eligibleQuery((int) $this->user()?->company_id)->whereKey($headId)->exists();
                 if (! $ok) {
-                    $validator->errors()->add('head_user_id', 'Choose an active person from your company.');
+                    $validator->errors()->add('head_user_id', 'Choose an active Accounting Officer: only officers can be in a department or head it.');
                 }
             },
         ];

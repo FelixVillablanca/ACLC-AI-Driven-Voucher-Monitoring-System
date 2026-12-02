@@ -54,6 +54,7 @@ class OfficerReviewTest extends TestCase
         }
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Transportation'])->id;
         $this->payeeType = PayeeType::create(['company_id' => $this->apex->id, 'name' => 'Supplier'])->id;
+        $this->onTeam($this->officer, $this->dept); // departments are officer teams (2026-11-29)
     }
 
     private function api(string $method, string $uri, array $data = [], ?User $as = null, ?int $company = null)

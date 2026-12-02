@@ -1,12 +1,12 @@
 import { apiClient } from '@/lib/apiClient'
 
-/** All 3 lists of YOUR company at once: { categories, voucher_types, payee_types } (+ built-in categories). */
+/** All 4 lists of YOUR company at once: { categories, voucher_types, payee_types, banks } (+ built-in categories). */
 export async function getCatalog() {
   const { data } = await apiClient.get('/admin/catalog')
   return data.data
 }
 
-/** Add to a list. kind = 'categories' | 'voucher_types' | 'payee_types'. 422 = name / code already used. */
+/** Add to a list. kind = 'categories' | 'voucher_types' | 'payee_types' | 'banks'. 422 = name / code already used. */
 export async function createCatalogItem(kind, values) {
   const { data } = await apiClient.post(`/admin/catalog/${kind}`, values)
   return data.data
@@ -18,7 +18,7 @@ export async function updateCatalogItem(kind, id, values, updatedAt) {
   return { item: data.data, changed: data.meta?.changed ?? [] }
 }
 
-/** Delete. 409 CATALOG_IN_USE = vouchers use it (rename it, or deactivate a category instead). */
+/** Delete. 409 CATALOG_IN_USE = vouchers use it (rename it, or deactivate a category instead). Banks: always allowed. */
 export async function deleteCatalogItem(kind, id) {
   await apiClient.delete(`/admin/catalog/${kind}/${id}`)
 }

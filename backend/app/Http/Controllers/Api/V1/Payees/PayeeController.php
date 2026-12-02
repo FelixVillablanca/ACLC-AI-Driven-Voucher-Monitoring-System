@@ -61,9 +61,10 @@ class PayeeController extends Controller
 
     public function export(ListPayeesRequest $request, TabularExport $export): Response
     {
-        $rows = $this->directory($request)
-            ->list($request->validated('filter.status'), $request->validated('filter.type'), $request->validated('search'), $request->validated('sort'))
-            ->limit(5000)->get()
+        $list = fn () => $this->directory($request)
+            ->list($request->validated('filter.status'), $request->validated('filter.type'), $request->validated('search'), $request->validated('sort'));
+        TabularExport::assertFits($list()->count(), 'payees');
+        $rows = $list()->get()
             ->map(fn ($p) => [
                 $p->name, $p->type?->name ?? '', $p->tin ?? '', self::METHODS[$p->default_payment_method] ?? '',
                 $p->bank_name ?? '', $p->bank_account_number ?? '', $p->bank_account_name ?? '', $p->address ?? '', $p->email ?? '',

@@ -5,7 +5,7 @@ export const KEYS = Object.freeze({
   THRESHOLD: 'approval.high_value_threshold',
   AI_FLAGGED_STEP2: 'approval.ai_flagged_needs_step2',
   REVIEW_SLA: 'approval.review_sla_hours',
-  BUDGET_SIGNOFF: 'budget.change_signoff_above',
+  BUDGET_SIGNOFF: 'budget.change_signoff_above', // removed 2026-11-29; kept so old change-history rows still read well
   SENSITIVITY: 'ai.anomaly_sensitivity',
   MIN_CONFIDENCE: 'ai.category_min_confidence',
   OPENAI_CAP: 'openai.monthly_cap_usd',
@@ -34,7 +34,7 @@ export const GROUP_TAGS = {
 }
 
 export const SENSITIVITIES = [
-  // No made-up flag rates: there's no anomaly model yet, so there's no real rate to show.
+  // The real flag rate for each level is shown live under the choice ("Tested on the last 30 days", Phase 5)
   { key: 'relaxed', label: 'Relaxed', hint: 'Fewer flags: only vouchers that are far from normal (score 0.70 or more).' },
   { key: 'balanced', label: 'Balanced', hint: 'The recommended middle ground (score 0.60 or more).' },
   {
@@ -106,9 +106,6 @@ export function draftErrors(draft) {
     const v = normalizeMoney(draft[KEYS.THRESHOLD])
     if (v === null) errors[KEYS.THRESHOLD] = 'Type an amount like 50,000.00'
     else if (Number(v) < 1) errors[KEYS.THRESHOLD] = 'It must be at least ₱1.00'
-  }
-  if (KEYS.BUDGET_SIGNOFF in draft && normalizeMoney(draft[KEYS.BUDGET_SIGNOFF]) === null) {
-    errors[KEYS.BUDGET_SIGNOFF] = 'Type an amount like 250,000.00'
   }
   if (KEYS.OPENAI_CAP in draft) {
     const v = normalizeMoney(draft[KEYS.OPENAI_CAP])

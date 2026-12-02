@@ -4,7 +4,6 @@ import { GRANT_ACCESS_SEARCH } from '@/features/admin/access'
 import { PATHS } from '@/lib/constants'
 import { plural } from '@/lib/formatters'
 
-
 const ENTITY_LABELS = {
   users: 'user',
   companies: 'company',
@@ -12,6 +11,7 @@ const ENTITY_LABELS = {
   voucher_types: 'voucher type',
   payee_types: 'payee type',
   voucher_categories: 'category',
+  company_banks: 'bank',
 }
 
 // What each audit action looks like (Framer: icon circle + coloured badge)
@@ -41,7 +41,11 @@ const ACTIONS = {
 export function describeActivity(item) {
   const action = ACTIONS[item.action] ?? { verb: item.action, badge: item.action, tone: 'primary', icon: Pencil }
   const entity = ENTITY_LABELS[item.entity] ?? item.entity?.replaceAll('_', ' ')
-  const subject = item.subject ? (['voucher_types', 'payee_types', 'voucher_categories'].includes(item.entity) ? `“${item.subject}”` : item.subject) : ''
+  const subject = item.subject
+    ? ['voucher_types', 'payee_types', 'voucher_categories', 'company_banks'].includes(item.entity)
+      ? `“${item.subject}”`
+      : item.subject
+    : ''
 
   const title =
     item.action === 'access_granted'
@@ -71,6 +75,13 @@ export function describeAttention(item) {
         to: { search: GRANT_ACCESS_SEARCH }, // opens the Grant company access modal
         tone: 'warning',
       }
+    case 'departments_without_officers':
+      return {
+        text: `${plural(item.count, 'department has', 'departments have')} no Accounting Officers, so vouchers for ${item.count === 1 ? 'it' : 'them'} can’t be submitted${item.names?.length ? ` (${item.names.join(', ')}${item.count > item.names.length ? '…' : ''})` : ''}`,
+        link: 'Add officers',
+        to: `${PATHS.ADMIN_DEPARTMENTS}?view=no_officers`,
+        tone: 'danger',
+      }
     case 'departments_without_head':
       return {
         text: `${plural(item.count, 'department', 'departments')} without a head`,
@@ -83,6 +94,13 @@ export function describeAttention(item) {
         text: 'No voucher types yet',
         link: 'Add voucher types',
         to: `${PATHS.ADMIN_CATEGORIES}?tab=voucher_types`,
+        tone: 'primary',
+      }
+    case 'company_without_banks':
+      return {
+        text: 'No banks set up yet, so vouchers can’t be paid by Bank transfer',
+        link: 'Add banks',
+        to: `${PATHS.ADMIN_CATEGORIES}?tab=banks`,
         tone: 'primary',
       }
     case 'company_without_categories':

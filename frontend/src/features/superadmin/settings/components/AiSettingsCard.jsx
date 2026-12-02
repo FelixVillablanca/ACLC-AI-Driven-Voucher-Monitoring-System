@@ -15,9 +15,10 @@ const ML_PILL = {
 /**
  * AI & anomaly detection: sensitivity (Relaxed / Balanced / Strict), the confidence a category
  * suggestion needs, and the locked "submit anyway, check later" fallback.
- * The ML service arrives in Phase 5; the pill shows whether it's reachable right now.
+ * The pill shows whether the ML service is reachable right now. `test` = "Test on last 30 days" (Phase 5): how many of
+ * the last 30 days' checked vouchers each sensitivity would flag (exact: the stored score doesn't depend on it).
  */
-export default function AiSettingsCard({ field, mlService }) {
+export default function AiSettingsCard({ field, mlService, test }) {
   const sensitivity = field(KEYS.SENSITIVITY)
   const confidence = field(KEYS.MIN_CONFIDENCE)
   const pill = ML_PILL[mlService] ?? ML_PILL.not_configured
@@ -29,14 +30,18 @@ export default function AiSettingsCard({ field, mlService }) {
       icon={Sparkles}
       tone="warning"
       title="AI & anomaly detection"
-      caption="AI only gives advice. It never approves or rejects a voucher by itself."
+      caption="AI only gives advice. It never approves or rejects a voucher by itself. Sensitivity sets when a voucher is flagged (score 0.70 relaxed, 0.60 balanced, 0.45 strict): each company's AI model (Isolation Forest, once it has 30+ past vouchers) alone flags roughly its most unusual 1% / 3% / 6%, plus the plain duplicate, category and budget checks. Category suggestions come from each company's ML model and show only at or above the confidence below."
       aside={<Pill tone={pill.tone}>{pill.text}</Pill>}
-      notInUseYet="Anomaly sensitivity is already used by the automatic check (plain rules: flags at a score of 0.70 relaxed, 0.60 balanced, 0.45 strict). Category suggestions and the AI model come with the ML service."
     >
       <SettingRow
         id={sensitivity.id}
         title="Anomaly sensitivity"
-        caption={picked?.hint ?? 'How unusual a voucher must be before it is flagged.'}
+        caption={
+          <>
+            {picked?.hint ?? 'How unusual a voucher must be before it is flagged.'}
+            <TestResult test={test} level={sensitivity.value} />
+          </>
+        }
         edited={sensitivity.edited}
         wasText={sensitivity.wasText}
       >
@@ -102,5 +107,17 @@ export default function AiSettingsCard({ field, mlService }) {
         <LockedValue>Submit anyway, check later</LockedValue>
       </SettingRow>
     </SettingsCard>
+  )
+}
+
+/** "Tested on the last 30 days: would flag 12 of 340 vouchers (3.5%)" for the picked sensitivity. */
+function TestResult({ test, level }) {
+  const r = test?.[level]
+  if (!test) return null
+  if (!test.total) return <span className="mt-1 block">Tested on the last {test.days} days: no vouchers were checked yet.</span>
+  return (
+    <span className="mt-1 block font-medium text-foreground">
+      Tested on the last {test.days} days: would flag {r.would_flag} of {test.total} checked vouchers ({r.pct}%).
+    </span>
   )
 }

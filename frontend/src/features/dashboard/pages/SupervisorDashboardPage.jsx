@@ -229,26 +229,28 @@ function NeedsDecision({ d }) {
   )
 }
 
-/** Budget changes and financial reports waiting for your sign-off (each row opens its page). */
+/** Budget proposals (new budgets + changes, 2026-11-29) and financial reports waiting for you (each row opens its page). */
 function Signoffs({ s }) {
   if (!s) return null
   const rows = [
     {
       to: PATHS.SUPERVISOR_BUDGETS,
-      label: 'Budget changes',
+      label: 'Budget proposals',
       n: s.budget_changes,
       caption: Number(s.budget_top_ups) > 0 ? `${compactMoney(s.budget_top_ups)} in top-ups` : null,
     },
     { to: `${PATHS.SUPERVISOR_REPORTS}?signoff=pending`, label: 'Financial reports', n: s.reports, caption: null },
+    // approved cheque vouchers waiting for a cheque number (2026-11-29)
+    { to: PATHS.SUPERVISOR_CHEQUES_TO_ISSUE, label: 'Cheques to issue', n: s.cheques ?? 0, caption: null },
   ]
-  const total = s.budget_changes + s.reports
+  const total = s.budget_changes + s.reports + (s.cheques ?? 0)
   return (
     <section className="flex flex-col gap-2 rounded-xl border bg-card p-4" aria-labelledby="sup-signoffs">
       <h2 id="sup-signoffs" className="text-card-title flex items-center gap-1.5">
         <Stamp className="size-4 text-primary" aria-hidden="true" /> Waiting for your sign-off
       </h2>
       {total === 0 ? (
-        <p className="text-caption">No budget change or report is waiting for you.</p>
+        <p className="text-caption">No budget proposal, report or cheque is waiting for you.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {rows.map((r) => (

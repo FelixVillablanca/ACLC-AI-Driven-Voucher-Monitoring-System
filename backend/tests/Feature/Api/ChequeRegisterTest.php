@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /**
- * Cheque register (user decisions 2026-11-29): the clerk records the cheque of an approved cheque voucher and moves it
- * issued → released → cleared (or cancels it); officers and supervisors read the company's register; a daily job
+ * Cheque register (user decisions 2026-11-29): a SUPERVISOR enters the cheque number of an approved cheque voucher
+ * ("Cheques to issue"; the clerk is told), the clerk moves it issued → released → cleared (or cancels it, which puts the
+ * voucher back on the Supervisors' list); officers and supervisors read the company's register; a daily job
  * reminds 30 days before and marks uncleared cheques stale 180 days after their date.
  * Run:  php artisan test --filter=ChequeRegisterTest
  */
@@ -44,6 +45,7 @@ class ChequeRegisterTest extends TestCase
         parent::setUp();
         Mail::fake();
         $this->apex = Company::factory()->create(['name' => 'Apex Holdings Inc.']);
+        $this->withBanks($this->apex, 'BDO', 'Metrobank'); // the company's bank list (2026-11-29)
         $this->north = Company::factory()->create(['name' => 'Northfield']);
         $this->dept = Department::factory()->for($this->apex)->create(['name' => 'Finance Ops'])->id;
         $this->clerk = User::factory()->create(['company_id' => $this->apex->id]);
@@ -55,6 +57,7 @@ class ChequeRegisterTest extends TestCase
         }
         $this->clerk->accessibleCompanies()->attach($this->north->id, ['granted_status' => 'accepted']);
         $this->category = VoucherCategory::create(['company_id' => $this->apex->id, 'name' => 'Supplies'])->id;
+        $this->onTeam($this->officer, $this->dept); // departments are officer teams (2026-11-29)
     }
 
     private function api(string $method, string $uri, array $data = [], ?User $as = null, ?int $company = null)
@@ -80,14 +83,15 @@ class ChequeRegisterTest extends TestCase
         return $id;
     }
 
+    /** The Supervisor enters the cheque number (2026-11-29). */
     private function record(int $voucher, array $extra = [], ?User $as = null)
     {
-        return $this->api('POST', "/vouchers/{$voucher}/cheques", array_merge([
+        return $this->api('POST', "/supervisor/vouchers/{$voucher}/cheque", array_merge([
             'cheque_number' => '0012345', 'cheque_date' => Carbon::today()->toDateString(), 'bank_name' => 'BDO',
-        ], $extra), $as);
+        ], $extra), $as ?? $this->supervisor);
     }
 
-    public function test_the_clerk_records_a_cheque_and_moves_it_to_cleared(): void
+    public function test_the_supervisor_records_the_cheque_and_the_clerk_moves_it_to_cleared(): void
     {
         $id = $this->approved();
 
@@ -97,9 +101,9 @@ class ChequeRegisterTest extends TestCase
             ->assertJsonPath('data.amount', '2500.00')
             ->assertJsonPath('data.payee_name', 'Metro Office Supplies')
             ->assertJsonPath('data.days_left', 180)
-            ->assertJsonPath('data.can.release', true)
-            ->assertJsonPath('data.can.clear', false)
+            ->assertJsonPath('data.can.release', false) // the Supervisor doesn't hand it over: the clerk does
             ->json('data.id');
+        $this->api('GET', "/vouchers/{$id}/cheques")->assertJsonPath('data.0.can.release', true)->assertJsonPath('data.0.can.clear', false);
 
         // clearing before it's released isn't a valid step
         $this->api('POST', "/cheques/{$cheque}/clear", ['cleared_on' => Carbon::today()->toDateString()])
@@ -161,7 +165,7 @@ class ChequeRegisterTest extends TestCase
     public function test_the_register_scope_and_who_may_change_cheques(): void
     {
         $mine = $this->record($this->approved())->assertCreated()->json('data.id');
-        $this->record($this->approved('cheque', $this->otherClerk), ['cheque_number' => '777'], $this->otherClerk)->assertCreated();
+        $this->record($this->approved('cheque', $this->otherClerk), ['cheque_number' => '777'])->assertCreated();
 
         // a clerk sees their own vouchers' cheques; officers and supervisors see the company, read-only
         $this->api('GET', '/cheques')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.counts.outstanding', 1)
@@ -186,6 +190,7 @@ class ChequeRegisterTest extends TestCase
         $cheque = $this->record($id, ['cheque_date' => Carbon::today()->subDays(155)->toDateString()])->assertCreated()->json('data.id');
 
         $this->artisan('cheques:mark-stale')->assertSuccessful();
+        // the reminder goes to the clerk who made the voucher, not the Supervisor who recorded the cheque
         $this->assertDatabaseHas('notifications', ['recipient_id' => $this->clerk->id, 'type' => 'cheque_stale', 'voucher_id' => $id]);
         $this->artisan('cheques:mark-stale')->assertSuccessful(); // no second reminder
         $this->assertSame(1, DB::table('notifications')->where('type', 'cheque_stale')->count());
@@ -196,9 +201,66 @@ class ChequeRegisterTest extends TestCase
         $this->api('GET', "/vouchers/{$id}/cheques")->assertJsonPath('data.0.status', 'stale');
         $this->assertSame(2, DB::table('notifications')->where('type', 'cheque_stale')->count());
         $this->assertDatabaseHas('audit_logs', ['action' => 'cheque_stale', 'record_id' => $cheque, 'user_id' => null]);
+        // ... and the voucher is back on the Supervisors' list
+        $this->assertDatabaseHas('notifications', ['recipient_id' => $this->supervisor->id, 'type' => 'cheque_issued', 'voucher_id' => $id]);
+        $this->api('GET', '/supervisor/cheques/to-issue', [], $this->supervisor)->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.replaces.status', 'stale');
 
         // stale = a replacement cheque may be recorded
         $this->record($id, ['cheque_number' => '0099999'])->assertCreated();
+    }
+
+    public function test_cheques_to_issue_and_the_clerk_is_told_the_number(): void
+    {
+        $cash = $this->approved('cash');
+        $first = $this->approved();
+        $second = $this->approved('cheque', $this->otherClerk);
+
+        // the list: approved cheque vouchers without a cheque, oldest approval first (never cash ones)
+        $this->api('GET', '/supervisor/cheques/to-issue', [], $this->supervisor)->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $first)->assertJsonPath('data.1.id', $second)
+            ->assertJsonPath('data.0.department', 'Finance Ops')->assertJsonPath('data.0.replaces', null)
+            ->assertJsonPath('meta.total', 2)->assertJsonPath('meta.total_amount', '5000.00');
+        $this->api('GET', '/supervisor/summary', [], $this->supervisor)->assertJsonPath('data.cheques_to_issue', 2);
+        $this->api('GET', '/supervisor/dashboard', [], $this->supervisor)->assertJsonPath('data.signoffs.cheques', 2);
+        $this->assertNotContains($cash, collect($this->api('GET', '/supervisor/cheques/to-issue', [], $this->supervisor)->json('data'))->pluck('id'));
+
+        // the Supervisor enters the number; the clerk is told, with the voucher and cheque numbers
+        $cheque = $this->record($first, ['cheque_number' => '0001231'])->assertCreated()->json('data.id');
+        $number = DB::table('vouchers')->where('id', $first)->value('voucher_number');
+        $this->assertDatabaseHas('notifications', [
+            'recipient_id' => $this->clerk->id, 'type' => 'cheque_issued', 'voucher_id' => $first,
+            'title' => "Cheque 0001231 is ready for {$number}",
+        ]);
+        $this->assertDatabaseHas('cheques', ['id' => $cheque, 'created_by' => $this->supervisor->id]);
+        $this->api('GET', '/supervisor/cheques/to-issue', [], $this->supervisor)->assertJsonCount(1, 'data');
+
+        // the clerk cancels it (spoiled): it's back on the list for a new number, and the Supervisors are told
+        $this->api('POST', "/cheques/{$cheque}/cancel", ['reason' => 'Spoiled'])->assertOk();
+        $this->assertDatabaseHas('notifications', ['recipient_id' => $this->supervisor->id, 'type' => 'cheque_issued', 'title' => "{$number} needs a new cheque"]);
+        $this->api('GET', '/supervisor/cheques/to-issue?search='.$number, [], $this->supervisor)->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.replaces', ['cheque_number' => '0001231', 'bank_name' => 'BDO', 'status' => 'cancelled', 'reason' => 'Spoiled']);
+    }
+
+    public function test_only_a_supervisor_records_cheques(): void
+    {
+        $id = $this->approved();
+
+        // the clerk's old "record" route is gone; officers and Admins can't use the Supervisor's
+        $this->api('POST', "/vouchers/{$id}/cheques", ['cheque_number' => '1', 'cheque_date' => Carbon::today()->toDateString(), 'bank_name' => 'BDO'])
+            ->assertStatus(405);
+        $this->record($id, [], $this->clerk)->assertForbidden();
+        $this->record($id, [], $this->officer)->assertForbidden();
+        $this->api('GET', '/supervisor/cheques/to-issue', [], $this->officer)->assertForbidden();
+
+        // another company's voucher = 404; a bank not on the list = 422
+        $this->record($id, [], null)->assertCreated();
+        $northSupervisor = User::factory()->supervisor()->create(['company_id' => $this->north->id]);
+        $northSupervisor->accessibleCompanies()->attach($this->north->id, ['granted_status' => 'accepted']);
+        $this->withBanks($this->north, 'BDO');
+        $this->api('POST', "/supervisor/vouchers/{$id}/cheque", ['cheque_number' => '9', 'cheque_date' => Carbon::today()->toDateString(),
+            'bank_name' => 'BDO'], $northSupervisor, $this->north->id)->assertNotFound();
+        $this->record($this->approved(), ['cheque_number' => '55', 'bank_name' => 'Landbank'])->assertUnprocessable()->assertJsonValidationErrors('bank_name');
     }
 
     public function test_admins_never_see_cheque_activity(): void

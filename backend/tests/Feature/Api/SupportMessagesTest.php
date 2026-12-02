@@ -146,6 +146,6 @@ class SupportMessagesTest extends TestCase
         $this->api('POST', '/support/messages', ['topic' => 'signoff', 'message' => 'The October report shows the wrong total.'], $supervisor)
             ->assertCreated();
         $this->assertDatabaseHas('notifications', ['recipient_id' => $this->admin->id, 'type' => 'support_request']);
-        $this->api('GET', '/approval-rules', [], $supervisor)->assertOk()->assertJsonPath('data.budget_signoff_above', '250000.00');
+        $this->api('GET', '/approval-rules', [], $supervisor)->assertOk()->assertJsonPath('data.every_budget_to_supervisor', true)->assertJsonMissingPath('data.budget_signoff_above');
     }
 }

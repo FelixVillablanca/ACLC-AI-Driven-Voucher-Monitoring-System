@@ -108,7 +108,7 @@ export default function SupervisorReportPage() {
             {pdfBusy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
             Download PDF
           </button>
-          {so?.status === 'pending' && (
+          {so?.status === 'pending' && !r.made_by_me && (
             <a href="#signoff" className={primaryBtn}>
               <Check className="size-4" aria-hidden="true" /> Sign off report
             </a>
@@ -275,6 +275,21 @@ function SignoffCard({ r, onChanged }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState({})
+
+  // a report you generated yourself ("Generate company report", 2026-11-29) is signed off by another Supervisor
+  if (so.status === 'pending' && r.made_by_me) {
+    return (
+      <section className="flex flex-col gap-2 rounded-xl border bg-card p-4" aria-labelledby="sv-signoff">
+        <h2 id="sv-signoff" className="text-card-title">
+          Manager sign-off
+        </h2>
+        <p className="text-body flex items-start gap-2">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+          You made this report, so another Supervisor / Manager signs it off. They got a bell notice.
+        </p>
+      </section>
+    )
+  }
 
   if (so.status !== 'pending') {
     return (

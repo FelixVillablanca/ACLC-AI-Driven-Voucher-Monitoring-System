@@ -18,11 +18,13 @@ class Payee extends Model
         return ['is_active' => 'boolean', 'deactivated_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<PayeeType, $this> */
     public function type(): BelongsTo
     {
         return $this->belongsTo(PayeeType::class, 'payee_type_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
